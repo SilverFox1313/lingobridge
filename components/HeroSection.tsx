@@ -30,25 +30,25 @@ interface HeroRatingCardProps {
 function HeroRatingCard({ variant = 'desktop' }: HeroRatingCardProps) {
   if (variant === 'compact') {
     return (
-      <div className="floating-chip-shadow inline-flex w-fit items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 backdrop-blur-md">
-        <span className="inline-flex items-center gap-1 font-display text-xs font-bold text-[#111111] tabular-nums whitespace-nowrap">
+      <div className="floating-chip-shadow inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1.5 backdrop-blur-md whitespace-nowrap sm:gap-2 sm:px-3">
+        <span className="inline-flex items-center gap-0.5 font-display text-[11px] font-bold text-[#111111] tabular-nums whitespace-nowrap sm:gap-1 sm:text-xs">
           <span>4.9</span>
           <Star
             className="h-3 w-3 fill-amber-400 text-amber-400"
             aria-hidden="true"
           />
         </span>
-        <span className="flex items-center -space-x-1.5" aria-hidden="true">
+        <span className="flex items-center -space-x-2 sm:-space-x-1.5" aria-hidden="true">
           {AVATAR_MONOS.map((av) => (
             <span
               key={`compact-${av.label}`}
-              className={`flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-white ${av.bg}`}
+              className={`flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold ring-1 ring-white sm:ring-2 ${av.bg}`}
             >
               {av.label}
             </span>
           ))}
         </span>
-        <span className="font-display text-xs font-semibold text-[#111111] whitespace-nowrap">
+        <span className="font-display text-[11px] font-semibold text-[#111111] whitespace-nowrap sm:text-xs">
           Alumnos felices
         </span>
       </div>
@@ -91,11 +91,11 @@ interface HeroLiveClassesCardProps {
 function HeroLiveClassesCard({ variant = 'desktop' }: HeroLiveClassesCardProps) {
   if (variant === 'compact') {
     return (
-      <div className="floating-chip-shadow inline-flex w-fit items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 backdrop-blur-md">
+      <div className="floating-chip-shadow inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1.5 backdrop-blur-md whitespace-nowrap sm:px-3">
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white">
           <MessageCircle className="h-3 w-3" aria-hidden="true" />
         </span>
-        <span className="font-display text-xs font-semibold text-[#111111] whitespace-nowrap">
+        <span className="font-display text-[11px] font-semibold text-[#111111] whitespace-nowrap sm:text-xs">
           Clases en vivo
         </span>
       </div>
@@ -233,8 +233,8 @@ export function HeroSection() {
               </a>
             </motion.div>
 
-            {/* Mobile compact single-line pills side by side */}
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-2 lg:hidden">
+            {/* Mobile compact single-line pills kept on one horizontal row */}
+            <div className="-mx-2 mt-7 flex flex-nowrap items-center justify-center gap-2 lg:hidden">
               <HeroRatingCard variant="compact" />
               <HeroLiveClassesCard variant="compact" />
             </div>
