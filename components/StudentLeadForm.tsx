@@ -1,0 +1,420 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  MessageCircle,
+  Sparkle,
+  X,
+} from 'lucide-react';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import {
+  buildStudentWhatsAppUrl,
+  isValidEmail,
+  isValidPhone,
+} from '@/lib/validation';
+
+const ENGLISH_LEVELS = [
+  'Principiante',
+  'Básico',
+  'Intermedio',
+  'Avanzado',
+] as const;
+
+interface StudentLeadFormProps {
+  selectedPlan: string;
+  onClearPlan: () => void;
+}
+
+interface SubmittedData {
+  fullName: string;
+  email: string;
+  phone: string;
+  englishLevel: string;
+  goal: string;
+  selectedPlan: string;
+  savedToDatabase: boolean;
+}
+
+export function StudentLeadForm({
+  selectedPlan,
+  onClearPlan,
+}: StudentLeadFormProps) {
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [englishLevel, setEnglishLevel] = useState<string>('Básico');
+  const [goal, setGoal] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState<SubmittedData | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+
+    if (fullName.trim().length < 2) {
+      setErrorMessage('Ingresa tu nombre completo.');
+      return;
+    }
+    if (!isValidEmail(email)) {
+      setErrorMessage('Ingresa un correo electrónico válido.');
+      return;
+    }
+    if (!isValidPhone(phone)) {
+      setErrorMessage('Ingresa un número de WhatsApp válido.');
+      return;
+    }
+    if (goal.trim().length < 5) {
+      setErrorMessage('Cuéntanos brevemente tu objetivo con el inglés.');
+      return;
+    }
+
+    const composedGoal = selectedPlan
+      ? `[Interés: ${selectedPlan}] ${goal.trim()}`
+      : goal.trim();
+
+    if (!isSupabaseConfigured || !supabase) {
+      setSubmitted({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        englishLevel,
+        goal: goal.trim(),
+        selectedPlan,
+        savedToDatabase: false,
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.from('leads').insert({
+        type: 'student',
+        full_name: fullName.trim(),
+        email: email.trim().toLowerCase(),
+        phone: phone.trim(),
+        english_level: englishLevel,
+        goal_or_availability: composedGoal,
+        video_url: null,
+        desired_rate: null,
+        status: 'new',
+      });
+
+      if (error) {
+        setErrorMessage(
+          'No pudimos registrar tu solicitud en este momento. Intenta de nuevo en unos minutos.'
+        );
+        return;
+      }
+
+      setSubmitted({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        englishLevel,
+        goal: goal.trim(),
+        selectedPlan,
+        savedToDatabase: true,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleReset() {
+    setSubmitted(null);
+    setFullName('');
+    setEmail('');
+    setPhone('');
+    setEnglishLevel('Básico');
+    setGoal('');
+    setErrorMessage(null);
+  }
+
+  const whatsAppUrl = submitted
+    ? buildStudentWhatsAppUrl({
+        fullName: submitted.fullName,
+        email: submitted.email,
+        phone: submitted.phone,
+        englishLevel: submitted.englishLevel,
+        goal: submitted.goal,
+        selectedPlan: submitted.selectedPlan || undefined,
+      })
+    : '';
+
+  return (
+    <section
+      id="quiero-aprender"
+      className="scroll-mt-20 bg-[#FDEFE4]/60 py-20 md:py-24"
+    >
+      <div className="mx-auto max-w-6xl px-6">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-14 items-start">
+          <div className="lg:col-span-5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C8F34A] px-4 py-1.5 text-xs font-semibold text-[#111111]">
+              <Sparkle className="h-3.5 w-3.5 fill-[#111111]" aria-hidden="true" />
+              Clase de prueba
+            </span>
+            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111] md:text-4xl text-balance">
+              Quiero aprender{' '}
+              <span className="text-[#F45B35]">inglés</span>
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-[#5B616E]">
+              Déjanos tus datos para coordinar tu clase de prueba y asignarte un
+              profesor compatible con tu nivel y horario. Respondemos el mismo
+              día por WhatsApp o correo.
+            </p>
+
+            <div className="mt-8 space-y-3">
+              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow">
+                <p className="font-display text-sm font-bold text-[#111111]">
+                  Evaluación sin compromiso
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#5B616E]">
+                  Confirmamos tu nivel actual antes de elegir tu plan mensual.
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow">
+                <p className="font-display text-sm font-bold text-[#111111]">
+                  Contacto directo por WhatsApp
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#5B616E]">
+                  Al enviar el formulario podrás abrir una conversación directa
+                  con nuestro equipo con tus datos listos.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="soft-card-shadow rounded-3xl bg-white p-7 sm:p-9">
+              {submitted ? (
+                <div className="space-y-6">
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                        submitted.savedToDatabase
+                          ? 'bg-[#C8F34A] text-[#111111]'
+                          : 'bg-[#FDEFE4] text-[#F45B35]'
+                      }`}
+                    >
+                      {submitted.savedToDatabase ? (
+                        <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                      ) : (
+                        <AlertCircle className="h-5 w-5" aria-hidden="true" />
+                      )}
+                    </span>
+                    <div>
+                      <h3 className="font-display text-xl font-bold text-[#111111]">
+                        {submitted.savedToDatabase
+                          ? 'Solicitud recibida'
+                          : 'Datos listos para enviar por WhatsApp'}
+                      </h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#5B616E]">
+                        {submitted.savedToDatabase
+                          ? `Gracias, ${submitted.fullName}. Guardamos tu solicitud para nivel ${submitted.englishLevel}. Si deseas acelerar la asignación de tu profesor, escríbenos ahora por WhatsApp.`
+                          : `Gracias, ${submitted.fullName}. La conexión con Supabase aún no está configurada en este entorno, así que no se guardó en base de datos. Puedes enviarnos tus datos directamente por WhatsApp usando el botón de abajo.`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#F6F7F8] p-5 text-sm text-[#5B616E] space-y-1.5">
+                    <p>
+                      <span className="font-semibold text-[#111111]">Correo:</span>{' '}
+                      {submitted.email}
+                    </p>
+                    <p>
+                      <span className="font-semibold text-[#111111]">WhatsApp:</span>{' '}
+                      {submitted.phone}
+                    </p>
+                    <p>
+                      <span className="font-semibold text-[#111111]">Nivel:</span>{' '}
+                      {submitted.englishLevel}
+                    </p>
+                    {submitted.selectedPlan && (
+                      <p>
+                        <span className="font-semibold text-[#111111]">Plan:</span>{' '}
+                        {submitted.selectedPlan}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <a
+                      href={whatsAppUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#F45B35] px-6 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] transition-colors hover:bg-[#DF4924] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      Continuar por WhatsApp
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="inline-flex h-12 items-center justify-center rounded-full border border-[#111111]/15 bg-white px-6 text-sm font-semibold text-[#111111] transition-colors hover:bg-[#F6F7F8] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2"
+                    >
+                      Enviar otra solicitud
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                  {selectedPlan && (
+                    <div className="flex items-center justify-between gap-3 rounded-full bg-[#FDEFE4] px-4 py-2 text-sm">
+                      <p className="text-[#3F444E]">
+                        Plan seleccionado:{' '}
+                        <span className="font-bold text-[#111111]">
+                          {selectedPlan}
+                        </span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={onClearPlan}
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-[#F45B35] transition-colors hover:bg-white/70"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        Quitar
+                      </button>
+                    </div>
+                  )}
+
+                  {errorMessage && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2.5 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800"
+                    >
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{errorMessage}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="student-name"
+                        className="block text-sm font-semibold text-[#111111]"
+                      >
+                        Nombre completo
+                      </label>
+                      <input
+                        id="student-name"
+                        name="full_name"
+                        type="text"
+                        required
+                        autoComplete="name"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Ej. María Gómez"
+                        className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="student-email"
+                        className="block text-sm font-semibold text-[#111111]"
+                      >
+                        Correo electrónico
+                      </label>
+                      <input
+                        id="student-email"
+                        name="email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="maria@correo.com"
+                        className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="student-phone"
+                        className="block text-sm font-semibold text-[#111111]"
+                      >
+                        WhatsApp
+                      </label>
+                      <input
+                        id="student-phone"
+                        name="phone"
+                        type="tel"
+                        required
+                        autoComplete="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+1 809 000 0000"
+                        className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="student-level"
+                        className="block text-sm font-semibold text-[#111111]"
+                      >
+                        Nivel estimado
+                      </label>
+                      <select
+                        id="student-level"
+                        name="english_level"
+                        value={englishLevel}
+                        onChange={(e) => setEnglishLevel(e.target.value)}
+                        className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                      >
+                        {ENGLISH_LEVELS.map((level) => (
+                          <option key={level} value={level}>
+                            {level}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="student-goal"
+                      className="block text-sm font-semibold text-[#111111]"
+                    >
+                      Objetivo
+                    </label>
+                    <textarea
+                      id="student-goal"
+                      name="goal"
+                      required
+                      rows={3}
+                      value={goal}
+                      onChange={(e) => setGoal(e.target.value)}
+                      placeholder="Cuéntanos para qué quieres aprender inglés y qué días u horarios te funcionan mejor."
+                      className="mt-1.5 block w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 py-3 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F45B35] px-8 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] transition-all hover:bg-[#DF4924] disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 sm:w-auto"
+                  >
+                    {submitting && (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    )}
+                    {submitting ? 'Enviando solicitud...' : 'Solicitar clase de prueba'}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "LingoBridge",
+  "description": "Plataforma web que conecta estudiantes con profesores de inglés freelance mediante clases online 1 a 1 por suscripción mensual.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
