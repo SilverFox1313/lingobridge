@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Sparkle } from 'lucide-react';
+import { LingoBridgeLogo } from '@/components/LingoBridgeLogo';
 import { SHOW_TEACHER_SECTION } from '@/lib/features';
 
 export function Footer() {
@@ -9,18 +9,7 @@ export function Footer() {
     <footer className="border-t border-slate-100 bg-white text-[#5B616E]">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 font-display text-base font-bold tracking-tight text-[#111111]"
-          >
-            <Sparkle
-              className="h-4 w-4 text-[#111111]"
-              fill="none"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <span>LingoBridge</span>
-          </Link>
+          <LingoBridgeLogo size="sm" />
           <p className="mt-1.5 text-xs text-[#5B616E]">
             © {year} LingoBridge. Todos los derechos reservados.
           </p>

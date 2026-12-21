@@ -3,19 +3,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  AlertCircle,
-  ArrowLeft,
-  Eye,
-  EyeOff,
-  Loader2,
-  Sparkle,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { LingoBridgeLogo } from '@/components/LingoBridgeLogo';
 import { useAuth } from '@/context/AuthContext';
-import { getDashboardPath, isValidEmail } from '@/lib/validation';
+import { isValidEmail } from '@/lib/validation';
 
 export default function LoginPage() {
-  const { user, profile, loading, isConfigured, signIn } = useAuth();
+  const { user, profile, loading, isConfigured, signIn, signOut } = useAuth();
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -25,8 +19,8 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && user && profile) {
-      router.replace(getDashboardPath(profile.role));
+    if (!loading && user && profile?.role === 'admin') {
+      router.replace('/admin');
     }
   }, [loading, user, profile, router]);
 
@@ -53,7 +47,15 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace(getDashboardPath(result.profile.role));
+      if (result.profile.role !== 'admin') {
+        await signOut();
+        setErrorMessage(
+          'Acceso restringido: esta cuenta no tiene permisos de administrador.'
+        );
+        return;
+      }
+
+      router.replace('/admin');
     } finally {
       setSubmitting(false);
     }
@@ -63,16 +65,7 @@ export default function LoginPage() {
     <div className="hero-peach-glow min-h-screen flex flex-col">
       <header className="h-20">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-6">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-[#111111] whitespace-nowrap"
-          >
-            <Sparkle
-              className="h-5 w-5 text-[#111111] fill-[#111111]"
-              aria-hidden="true"
-            />
-            <span>LingoBridge</span>
-          </Link>
+          <LingoBridgeLogo />
           <Link
             href="/"
             className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/80 px-4 text-sm font-medium text-[#111111] shadow-[0_6px_18px_-10px_rgba(17,17,17,0.12)] transition-colors hover:bg-white whitespace-nowrap"
@@ -87,13 +80,13 @@ export default function LoginPage() {
         <div className="soft-card-shadow w-full max-w-md rounded-3xl bg-white p-8 sm:p-10">
           <div>
             <span className="inline-flex items-center rounded-full bg-[#C8F34A] px-3.5 py-1 text-xs font-semibold text-[#111111]">
-              Acceso a portales
+              Panel de administración
             </span>
             <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111]">
               Iniciar <span className="text-[#F45B35]">sesión</span>
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[#5B616E]">
-              Accede a tu portal de estudiante, profesor o administrador de
+              Accede al panel de gestión de leads, estudiantes y profesores de
               LingoBridge.
             </p>
           </div>
@@ -147,7 +140,7 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="tu@correo.com"
+                placeholder="admin@lingobridge.com"
                 className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
               />
             </div>
@@ -191,24 +184,14 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F45B35] px-6 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] transition-all hover:bg-[#DF4924] disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F45B35] px-6 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-[#DF4924] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2"
             >
               {submitting && (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               )}
-              {submitting ? 'Ingresando...' : 'Entrar a mi portal'}
+              {submitting ? 'Ingresando...' : 'Entrar al panel'}
             </button>
           </form>
-
-          <p className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-[#5B616E]">
-            ¿Aún no tienes cuenta?{' '}
-            <Link
-              href="/#quiero-aprender"
-              className="font-semibold text-[#F45B35] hover:underline"
-            >
-              Solicita tu clase de prueba
-            </Link>
-          </p>
         </div>
       </main>
     </div>

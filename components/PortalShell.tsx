@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LogOut, Menu, Sparkle, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
+import { LingoBridgeLogo } from '@/components/LingoBridgeLogo';
 import { useAuth } from '@/context/AuthContext';
 import { getRoleLabel } from '@/lib/validation';
 
@@ -71,16 +71,7 @@ export function PortalShell({
         }`}
       >
         <div className="flex h-16 items-center justify-between px-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-[#111111] whitespace-nowrap"
-          >
-            <Sparkle
-              className="h-5 w-5 text-[#111111] fill-[#111111]"
-              aria-hidden="true"
-            />
-            <span>LingoBridge</span>
-          </Link>
+          <LingoBridgeLogo />
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}

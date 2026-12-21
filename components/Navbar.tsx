@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Sparkle } from 'lucide-react';
+import { LingoBridgeLogo } from '@/components/LingoBridgeLogo';
 import { SHOW_TEACHER_SECTION } from '@/lib/features';
 
 const NAV_LINKS = [
@@ -40,18 +39,7 @@ export function Navbar() {
     >
       <div className="relative mx-auto flex h-full max-w-6xl items-center justify-between gap-8 px-6">
         {/* Zone 1: Brand wordmark with outline sparkle icon (visible on mobile & desktop) */}
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-[#111111] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 rounded-full"
-        >
-          <Sparkle
-            className="h-5 w-5 text-[#111111]"
-            fill="none"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-          <span>LingoBridge</span>
-        </Link>
+        <LingoBridgeLogo />
 
         {/* Zone 2: Mathematically centered desktop navigation links */}
         <nav
