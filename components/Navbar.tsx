@@ -39,7 +39,7 @@ export function Navbar() {
           : 'bg-transparent border-b border-transparent'
       }`}
     >
-      <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-8 px-6">
+      <div className="relative mx-auto flex h-full max-w-6xl items-center justify-between gap-8 px-6">
         {/* Zone 1: Brand wordmark with sparkle icon */}
         <Link
           href="/"
@@ -54,10 +54,10 @@ export function Navbar() {
           <span>LingoBridge</span>
         </Link>
 
-        {/* Zone 2: Centered concise navigation links */}
+        {/* Zone 2: Mathematically centered desktop navigation links */}
         <nav
           aria-label="Navegación principal"
-          className="hidden md:flex items-center gap-7"
+          className="hidden md:flex items-center gap-7 md:absolute md:left-1/2 md:-translate-x-1/2"
         >
           {NAV_LINKS.map((link) => (
             <a
@@ -70,15 +70,8 @@ export function Navbar() {
           ))}
         </nav>
 
-        {/* Zone 3: Dark capsule CTA */}
-        <div className="flex items-center gap-3 shrink-0">
-          <Link
-            href="/login"
-            className="hidden md:inline-flex h-11 items-center justify-center rounded-full bg-[#111111] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#F45B35] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2"
-          >
-            Iniciar Sesión
-          </Link>
-
+        {/* Mobile menu toggle */}
+        <div className="flex items-center shrink-0 md:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
@@ -113,15 +106,6 @@ export function Navbar() {
                 {link.label}
               </a>
             ))}
-            <div className="mt-2 pt-2 border-t border-slate-100">
-              <Link
-                href="/login"
-                onClick={() => setMobileOpen(false)}
-                className="flex h-11 w-full items-center justify-center rounded-full bg-[#111111] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#F45B35]"
-              >
-                Iniciar Sesión
-              </Link>
-            </div>
           </nav>
         </div>
       )}

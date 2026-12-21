@@ -48,10 +48,10 @@ export function Footer() {
             Profesores
           </a>
           <Link
-            href="/login"
-            className="inline-flex h-9 items-center justify-center rounded-full bg-[#111111] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#F45B35]"
+            href="/admin"
+            className="text-xs text-[#5B616E] underline-offset-4 transition-colors hover:text-[#111111] hover:underline"
           >
-            Iniciar Sesión
+            Admin
           </Link>
         </nav>
       </div>
