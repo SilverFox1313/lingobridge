@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Navbar } from '@/components/Navbar';
+import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { HeroSection } from '@/components/HeroSection';
 import { HowItWorksSection } from '@/components/HowItWorksSection';
 import { TeachersSection } from '@/components/TeachersSection';
@@ -23,7 +24,7 @@ export function LandingPageClient() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-[#111111]">
+    <div className="min-h-screen bg-white pb-24 text-[#111111] md:pb-0">
       <Navbar />
       <main>
         <HeroSection />
@@ -37,6 +38,7 @@ export function LandingPageClient() {
         {SHOW_TEACHER_SECTION && <TeacherLeadForm />}
       </main>
       <Footer />
+      <MobileBottomNav />
     </div>
   );
 }

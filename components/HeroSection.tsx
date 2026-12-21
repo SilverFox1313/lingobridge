@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { MotionConfig, motion } from 'motion/react';
 import {
   BookOpen,
   CalendarClock,
@@ -123,9 +122,11 @@ export function HeroSection() {
   const [imageError, setImageError] = useState(false);
 
   return (
-    <MotionConfig reducedMotion="user">
-      <section className="hero-peach-glow pt-24 pb-6 md:pt-28 md:pb-10 overflow-x-clip">
-        <div className="mx-auto max-w-6xl px-6">
+    <section
+      id="hero"
+      className="hero-peach-glow pt-20 pb-6 md:pt-28 md:pb-10 overflow-x-clip"
+    >
+      <div className="mx-auto max-w-6xl px-6">
         {/* Hero Stage: z-10 spacious center content + z-0 subtle ambient decorations */}
         <div className="relative pt-4 pb-10 lg:pt-10 lg:pb-16">
           {/* Desktop z-0 background floating layer with balanced asymmetric placement */}
@@ -140,35 +141,20 @@ export function HeroSection() {
             </div>
 
             {/* Live classes card elevated near subtitle/buttons band, shifted slightly inward */}
-            <motion.div
-              initial={{ opacity: 0, x: -12 }}
-              animate={{ opacity: 0.78, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute left-2 xl:left-6 top-[57%] -translate-y-1/2 -rotate-2 scale-90 origin-left"
-            >
+            <div className="lb-hero-fade-left absolute left-2 xl:left-6 top-[57%] origin-left">
               <HeroLiveClassesCard variant="desktop" />
-            </motion.div>
+            </div>
 
             {/* Right rating card floating organically in background */}
-            <motion.div
-              initial={{ opacity: 0, x: 12 }}
-              animate={{ opacity: 0.62, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute right-2 xl:right-6 top-24 rotate-2 scale-90 origin-right blur-[0.3px]"
-            >
+            <div className="lb-hero-fade-right absolute right-2 xl:right-6 top-24 origin-right blur-[0.3px]">
               <HeroRatingCard variant="desktop" />
-            </motion.div>
+            </div>
           </div>
 
           {/* Center Foreground Column (z-10, airy wide measure) */}
           <div className="relative z-10 mx-auto w-full max-w-4xl xl:max-w-5xl text-center">
             {/* Top lime social proof pill */}
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              className="inline-flex items-center gap-2.5 rounded-full bg-[#C8F34A] pl-1.5 pr-4 py-1.5 text-xs font-semibold text-[#111111] shadow-[0_8px_20px_-10px_rgba(17,17,17,0.18)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-10px_rgba(17,17,17,0.24)]"
-            >
+            <div className="lb-hero-fade-up inline-flex items-center gap-2.5 rounded-full bg-[#C8F34A] pl-1.5 pr-4 py-1.5 text-xs font-semibold text-[#111111] shadow-[0_8px_20px_-10px_rgba(17,17,17,0.18)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-10px_rgba(17,17,17,0.24)]">
               <span className="flex items-center -space-x-1.5" aria-hidden="true">
                 {AVATAR_MONOS.map((av) => (
                   <span
@@ -180,7 +166,7 @@ export function HeroSection() {
                 ))}
               </span>
               <span>Clases privadas con profesores verificados</span>
-            </motion.div>
+            </div>
 
             {/* Hero H1 with mobile stars anchored cleanly to its left */}
             <div className="relative mx-auto mt-5 max-w-3xl lg:mt-6 lg:max-w-4xl">
@@ -192,34 +178,19 @@ export function HeroSection() {
                 <Star className="ml-6 -mt-1.5 h-3.5 w-3.5 rotate-12 stroke-[1.8]" />
               </div>
 
-              <motion.h1
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-                className="relative z-10 font-display text-[clamp(2.35rem,4.9vw,4.15rem)] font-bold leading-[1.06] tracking-tight text-[#111111] text-balance"
-              >
+              <h1 className="lb-hero-fade-up lb-delay-50 relative z-10 font-display text-[clamp(2.35rem,4.9vw,4.15rem)] font-bold leading-[1.06] tracking-tight text-[#111111] text-balance">
                 Desbloquea tu{' '}
                 <span className="text-[#F45B35]">fluidez</span> en clases privadas
-              </motion.h1>
+              </h1>
             </div>
 
-            <motion.p
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-              className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#5B616E] md:text-lg"
-            >
+            <p className="lb-hero-fade-up lb-delay-100 mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#5B616E] md:text-lg">
               Aprende inglés hablando con tu propio profesor. Ideal para trabajo,
               entrevistas y viajes, sin amarres.
-            </motion.p>
+            </p>
 
             {/* Hero CTAs */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4"
-            >
+            <div className="lb-hero-fade-up lb-delay-150 mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
               <a
                 href="#quiero-aprender"
                 className="inline-flex h-12 w-full sm:w-auto items-center justify-center rounded-full bg-[#F45B35] px-7 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.55)] transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-[#DF4924] hover:-translate-y-0.5 hover:shadow-[0_18px_34px_-10px_rgba(244,91,53,0.62)] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2"
@@ -232,7 +203,7 @@ export function HeroSection() {
               >
                 Ver planes
               </a>
-            </motion.div>
+            </div>
 
             {/* Mobile compact single-line pills kept on one horizontal row */}
             <div className="-mx-2 mt-7 flex flex-nowrap items-center justify-center gap-2 lg:hidden">
@@ -245,12 +216,7 @@ export function HeroSection() {
         {/* Asymmetric 2-Column Visual Bento Gallery */}
         <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
           {/* Left peach metric card */}
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.18, ease: 'easeOut' }}
-            className="soft-card-shadow relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#FDEFE4] p-7 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-22px_rgba(17,17,17,0.16)] sm:p-9 lg:col-span-5"
-          >
+          <div className="lb-hero-fade-up-lg lb-delay-180 soft-card-shadow relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#FDEFE4] p-7 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-22px_rgba(17,17,17,0.16)] sm:p-9 lg:col-span-5">
             <div className="relative z-10">
               <p className="font-display text-5xl font-bold tracking-tight text-[#111111] sm:text-6xl">
                 En vivo
@@ -287,15 +253,10 @@ export function HeroSection() {
               aria-hidden="true"
               className="pointer-events-none absolute -bottom-16 -right-12 h-52 w-52 rounded-full bg-[#F9DCC6]/60"
             />
-          </motion.div>
+          </div>
 
           {/* Right photo card with top-left lime badge */}
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.26, ease: 'easeOut' }}
-            className="soft-card-shadow group relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-[#F6F7F8] transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-22px_rgba(17,17,17,0.16)] lg:col-span-7 lg:aspect-auto lg:min-h-[380px]"
-          >
+          <div className="lb-hero-fade-up-lg lb-delay-260 soft-card-shadow group relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-[#F6F7F8] transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-22px_rgba(17,17,17,0.16)] lg:col-span-7 lg:aspect-auto lg:min-h-[380px]">
             {!imageError ? (
               <Image
                 src="/images/teacher-workspace.jpg"
@@ -323,10 +284,9 @@ export function HeroSection() {
               </span>
               <span>Aprendizaje inteligente</span>
             </div>
-          </motion.div>
+          </div>
         </div>
-        </div>
-      </section>
-    </MotionConfig>
+      </div>
+    </section>
   );
 }
