@@ -46,7 +46,9 @@ export function Navbar() {
           className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-[#111111] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 rounded-full"
         >
           <Sparkle
-            className="h-5 w-5 text-[#111111] fill-[#111111]"
+            className="h-5 w-5 text-[#111111]"
+            fill="none"
+            strokeWidth={1.75}
             aria-hidden="true"
           />
           <span>LingoBridge</span>

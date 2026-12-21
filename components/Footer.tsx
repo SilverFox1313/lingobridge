@@ -14,7 +14,9 @@ export function Footer() {
             className="inline-flex items-center gap-2 font-display text-base font-bold tracking-tight text-[#111111]"
           >
             <Sparkle
-              className="h-4 w-4 text-[#111111] fill-[#111111]"
+              className="h-4 w-4 text-[#111111]"
+              fill="none"
+              strokeWidth={1.75}
               aria-hidden="true"
             />
             <span>LingoBridge</span>
