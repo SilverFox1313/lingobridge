@@ -63,7 +63,7 @@ export function Navbar() {
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-[#3F444E] transition-colors hover:text-[#111111] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 rounded-full"
+              className="relative py-1 text-sm font-medium text-[#3F444E] transition-colors duration-200 hover:text-[#111111] whitespace-nowrap shrink-0 after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:origin-left after:scale-x-0 after:rounded-full after:bg-[#F45B35] after:transition-transform after:duration-200 after:ease-out hover:after:scale-x-100 motion-reduce:after:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 rounded-sm"
             >
               {link.label}
             </a>
@@ -78,7 +78,7 @@ export function Navbar() {
             aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
             aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-black/5 md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35]"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#111111] transition-[background-color,transform] duration-200 hover:bg-black/5 active:scale-[0.96] md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35]"
           >
             {mobileOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />

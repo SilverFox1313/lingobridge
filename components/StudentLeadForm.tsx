@@ -15,6 +15,7 @@ import {
   isValidEmail,
   isValidPhone,
 } from '@/lib/validation';
+import { ScrollReveal } from '@/components/ScrollReveal';
 
 const ENGLISH_LEVELS = [
   'Principiante',
@@ -152,7 +153,7 @@ export function StudentLeadForm({
     >
       <div className="mx-auto max-w-6xl px-6">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-14 items-start">
-          <div className="lg:col-span-5">
+          <ScrollReveal className="lg:col-span-5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C8F34A] px-4 py-1.5 text-xs font-semibold text-[#111111]">
               <Sparkle className="h-3.5 w-3.5 fill-[#111111]" aria-hidden="true" />
               Clase de prueba
@@ -168,7 +169,7 @@ export function StudentLeadForm({
             </p>
 
             <div className="mt-8 space-y-3">
-              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow">
+              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow transition-transform duration-200 ease-out hover:-translate-y-0.5">
                 <p className="font-display text-sm font-bold text-[#111111]">
                   Evaluación sin compromiso
                 </p>
@@ -176,7 +177,7 @@ export function StudentLeadForm({
                   Confirmamos tu nivel actual antes de elegir tu plan mensual.
                 </p>
               </div>
-              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow">
+              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow transition-transform duration-200 ease-out hover:-translate-y-0.5">
                 <p className="font-display text-sm font-bold text-[#111111]">
                   Contacto directo por WhatsApp
                 </p>
@@ -186,9 +187,9 @@ export function StudentLeadForm({
                 </p>
               </div>
             </div>
-          </div>
+          </ScrollReveal>
 
-          <div className="lg:col-span-7">
+          <ScrollReveal staggerIndex={1} className="lg:col-span-7">
             <div className="soft-card-shadow rounded-3xl bg-white p-7 sm:p-9">
               {submitted ? (
                 <div className="space-y-6">
@@ -246,7 +247,7 @@ export function StudentLeadForm({
                       href={whatsAppUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#F45B35] px-6 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] transition-colors hover:bg-[#DF4924] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2"
+                      className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#F45B35] px-6 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-[#DF4924] hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2"
                     >
                       <MessageCircle className="h-4 w-4" aria-hidden="true" />
                       Continuar por WhatsApp
@@ -254,7 +255,7 @@ export function StudentLeadForm({
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="inline-flex h-12 items-center justify-center rounded-full border border-[#111111]/15 bg-white px-6 text-sm font-semibold text-[#111111] transition-colors hover:bg-[#F6F7F8] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2"
+                      className="inline-flex h-12 items-center justify-center rounded-full border border-[#111111]/15 bg-white px-6 text-sm font-semibold text-[#111111] transition-[transform,background-color,border-color] duration-200 ease-out hover:bg-[#F6F7F8] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2"
                     >
                       Enviar otra solicitud
                     </button>
@@ -402,7 +403,7 @@ export function StudentLeadForm({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F45B35] px-8 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] transition-all hover:bg-[#DF4924] disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 sm:w-auto"
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F45B35] px-8 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-[#DF4924] hover:-translate-y-0.5 hover:shadow-[0_18px_32px_-10px_rgba(244,91,53,0.6)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 sm:w-auto"
                   >
                     {submitting && (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -412,7 +413,7 @@ export function StudentLeadForm({
                 </form>
               )}
             </div>
-          </div>
+          </ScrollReveal>
         </div>
       </div>
     </section>

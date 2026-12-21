@@ -1,6 +1,7 @@
 'use client';
 
 import { Check } from 'lucide-react';
+import { ScrollReveal, type StaggerIndex } from '@/components/ScrollReveal';
 
 export interface PlanOption {
   id: string;
@@ -63,34 +64,40 @@ export function PlansSection({ onSelectPlan }: PlansSectionProps) {
   return (
     <section id="planes" className="scroll-mt-20 bg-white py-20 md:py-24">
       <div className="mx-auto max-w-6xl px-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-xl">
-            <span className="inline-flex items-center rounded-full bg-[#FDEFE4] px-4 py-1.5 text-xs font-semibold text-[#F45B35]">
-              Suscripción flexible
-            </span>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111] md:text-4xl text-balance">
-              Planes mensuales
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-[#5B616E]">
-              Tarifas claras en dólares (USD). Pagas mes a mes por tus sesiones
-              individuales sin cargos ocultos.
+        <ScrollReveal>
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-xl">
+              <span className="inline-flex items-center rounded-full bg-[#FDEFE4] px-4 py-1.5 text-xs font-semibold text-[#F45B35]">
+                Suscripción flexible
+              </span>
+              <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111] md:text-4xl text-balance">
+                Planes mensuales
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-[#5B616E]">
+                Tarifas claras en dólares (USD). Pagas mes a mes por tus sesiones
+                individuales sin cargos ocultos.
+              </p>
+            </div>
+            <p className="text-sm font-medium text-[#5B616E]">
+              Todos los planes incluyen clase de prueba inicial
             </p>
           </div>
-          <p className="text-sm font-medium text-[#5B616E]">
-            Todos los planes incluyen clase de prueba inicial
-          </p>
-        </div>
+        </ScrollReveal>
 
         <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {PLANS.map((plan) => (
-            <article
+          {PLANS.map((plan, index) => (
+            <ScrollReveal
               key={plan.id}
-              className={`soft-card-shadow flex flex-col justify-between rounded-3xl p-8 transition-transform duration-200 hover:-translate-y-1 ${
-                plan.highlighted
-                  ? 'bg-[#FDEFE4] ring-1 ring-[#F45B35]/30'
-                  : 'bg-[#F6F7F8]'
-              }`}
+              staggerIndex={index as StaggerIndex}
+              className="flex"
             >
+              <article
+                className={`soft-card-shadow flex w-full flex-col justify-between rounded-3xl p-8 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_50px_-20px_rgba(17,17,17,0.16)] motion-reduce:transition-none ${
+                  plan.highlighted
+                    ? 'bg-[#FDEFE4] ring-1 ring-[#F45B35]/30'
+                    : 'bg-[#F6F7F8]'
+                }`}
+              >
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-display text-xl font-bold text-[#111111]">
@@ -146,15 +153,16 @@ export function PlansSection({ onSelectPlan }: PlansSectionProps) {
               <button
                 type="button"
                 onClick={() => onSelectPlan(plan.name)}
-                className={`mt-8 inline-flex h-12 w-full items-center justify-center rounded-full px-6 text-sm font-semibold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 ${
+                className={`mt-8 inline-flex h-12 w-full items-center justify-center rounded-full px-6 text-sm font-semibold transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:transition-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 ${
                   plan.highlighted
-                    ? 'bg-[#F45B35] text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] hover:bg-[#DF4924]'
-                    : 'bg-[#111111] text-white hover:bg-[#F45B35]'
+                    ? 'bg-[#F45B35] text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] hover:bg-[#DF4924] hover:shadow-[0_18px_32px_-10px_rgba(244,91,53,0.6)]'
+                    : 'bg-[#111111] text-white hover:bg-[#F45B35] hover:shadow-[0_14px_28px_-10px_rgba(244,91,53,0.45)]'
                 }`}
               >
                 Elegir {plan.name.replace('Plan ', '')}
               </button>
-            </article>
+              </article>
+            </ScrollReveal>
           ))}
         </div>
       </div>

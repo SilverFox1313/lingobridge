@@ -11,6 +11,7 @@ import {
   Sprout,
   type LucideIcon,
 } from 'lucide-react';
+import { ScrollReveal, type StaggerIndex } from '@/components/ScrollReveal';
 
 export interface TeacherProfile {
   name: string;
@@ -86,9 +87,9 @@ function TeacherCard({ teacher }: { teacher: TeacherProfile }) {
   const FocusIcon = teacher.focusIcon;
 
   return (
-    <article className="soft-card-shadow group relative flex h-[430px] flex-col justify-end overflow-hidden rounded-3xl bg-white transition-transform duration-300 hover:-translate-y-0.5 sm:h-[450px]">
+    <article className="soft-card-shadow group relative flex h-[430px] flex-col justify-end overflow-hidden rounded-3xl bg-white transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_50px_-20px_rgba(17,17,17,0.18)] motion-reduce:transition-none sm:h-[450px]">
       {/* Upper full-bleed portrait photo */}
-      <div className="absolute inset-0">
+      <div className="absolute inset-0 overflow-hidden">
         {!imageError ? (
           <Image
             src={teacher.photoUrl}
@@ -97,7 +98,7 @@ function TeacherCard({ teacher }: { teacher: TeacherProfile }) {
             sizes="(max-width: 768px) 100vw, 33vw"
             referrerPolicy="no-referrer"
             onError={() => setImageError(true)}
-            className={`object-cover ${teacher.imagePosition} transition-transform duration-500 ease-out group-hover:scale-[1.03]`}
+            className={`object-cover ${teacher.imagePosition} transition-transform duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100`}
           />
         ) : (
           <div
@@ -155,23 +156,27 @@ export function TeachersSection() {
   return (
     <section id="profesores" className="scroll-mt-20 bg-[#F6F7F8] py-20 md:py-24">
       <div className="mx-auto max-w-6xl px-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <span className="inline-flex items-center rounded-full bg-[#C8F34A] px-4 py-1.5 text-xs font-semibold text-[#111111]">
-              Profesores verificados
-            </span>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111] md:text-4xl text-balance">
-              Algunos de nuestros profesores
-            </h2>
+        <ScrollReveal>
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div>
+              <span className="inline-flex items-center rounded-full bg-[#C8F34A] px-4 py-1.5 text-xs font-semibold text-[#111111]">
+                Profesores verificados
+              </span>
+              <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111] md:text-4xl text-balance">
+                Algunos de nuestros profesores
+              </h2>
+            </div>
+            <p className="text-sm text-[#5B616E]">
+              Acompañamiento real con tutores dedicados a tu progreso
+            </p>
           </div>
-          <p className="text-sm text-[#5B616E]">
-            Acompañamiento real con tutores dedicados a tu progreso
-          </p>
-        </div>
+        </ScrollReveal>
 
         <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {TEACHERS.map((teacher) => (
-            <TeacherCard key={teacher.name} teacher={teacher} />
+          {TEACHERS.map((teacher, index) => (
+            <ScrollReveal key={teacher.name} staggerIndex={index as StaggerIndex}>
+              <TeacherCard teacher={teacher} />
+            </ScrollReveal>
           ))}
         </div>
       </div>
