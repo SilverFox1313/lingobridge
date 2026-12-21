@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -39,6 +39,15 @@ interface SubmittedData {
   savedToDatabase: boolean;
 }
 
+type FieldKey = 'fullName' | 'email' | 'phone' | 'englishLevel' | 'goal';
+
+const BASE_CONTROL_CLASSES =
+  'mt-1.5 block w-full rounded-2xl border px-4 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:bg-white focus:outline-none focus:ring-2';
+const VALID_CONTROL_CLASSES =
+  'border-slate-200 bg-[#F6F7F8] focus:border-[#F45B35] focus:ring-[#F45B35]/20';
+const INVALID_CONTROL_CLASSES =
+  'border-[#F45B35] bg-[#FFF8F6] ring-2 ring-[#F45B35]/25 focus:border-red-500 focus:ring-red-500/25';
+
 export function StudentLeadForm({
   selectedPlan,
   onClearPlan,
@@ -50,26 +59,87 @@ export function StudentLeadForm({
   const [goal, setGoal] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<FieldKey | null>(null);
   const [submitted, setSubmitted] = useState<SubmittedData | null>(null);
+
+  const fullNameRef = useRef<HTMLInputElement | null>(null);
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const phoneRef = useRef<HTMLInputElement | null>(null);
+  const englishLevelRef = useRef<HTMLSelectElement | null>(null);
+  const goalRef = useRef<HTMLTextAreaElement | null>(null);
+
+  function clearFieldError(field: FieldKey) {
+    if (invalidField === field) {
+      setInvalidField(null);
+      setErrorMessage(null);
+    }
+  }
+
+  function focusInvalidField(
+    field: FieldKey,
+    ref: RefObject<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>,
+    message: string
+  ) {
+    setInvalidField(field);
+    setErrorMessage(message);
+
+    const element = ref.current;
+    if (!element) return;
+
+    const rect = element.getBoundingClientRect();
+    const topClearance = 88;
+    const bottomClearance = window.innerWidth < 768 ? 104 : 24;
+    const needsScroll =
+      rect.top < topClearance ||
+      rect.bottom > window.innerHeight - bottomClearance;
+
+    if (needsScroll) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element.focus({ preventScroll: true });
+    } else {
+      element.focus();
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
+    setInvalidField(null);
 
     if (fullName.trim().length < 2) {
-      setErrorMessage('Ingresa tu nombre completo.');
+      focusInvalidField('fullName', fullNameRef, 'Ingresa tu nombre completo.');
       return;
     }
     if (!isValidEmail(email)) {
-      setErrorMessage('Ingresa un correo electrónico válido.');
+      focusInvalidField(
+        'email',
+        emailRef,
+        'Ingresa un correo electrónico válido.'
+      );
       return;
     }
     if (!isValidPhone(phone)) {
-      setErrorMessage('Ingresa un número de WhatsApp válido.');
+      focusInvalidField(
+        'phone',
+        phoneRef,
+        'Ingresa un número de WhatsApp válido.'
+      );
+      return;
+    }
+    if (!englishLevel.trim()) {
+      focusInvalidField(
+        'englishLevel',
+        englishLevelRef,
+        'Selecciona tu nivel estimado de inglés.'
+      );
       return;
     }
     if (goal.trim().length < 5) {
-      setErrorMessage('Cuéntanos brevemente tu objetivo con el inglés.');
+      focusInvalidField(
+        'goal',
+        goalRef,
+        'Cuéntanos brevemente tu objetivo con el inglés.'
+      );
       return;
     }
 
@@ -133,6 +203,7 @@ export function StudentLeadForm({
     setEnglishLevel('Básico');
     setGoal('');
     setErrorMessage(null);
+    setInvalidField(null);
   }
 
   const whatsAppUrl = submitted
@@ -284,6 +355,7 @@ export function StudentLeadForm({
 
                   {errorMessage && (
                     <div
+                      id="student-form-error"
                       role="alert"
                       className="flex items-start gap-2.5 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800"
                     >
@@ -304,15 +376,27 @@ export function StudentLeadForm({
                         Nombre completo
                       </label>
                       <input
+                        ref={fullNameRef}
                         id="student-name"
                         name="full_name"
                         type="text"
                         required
                         autoComplete="name"
                         value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
+                        aria-invalid={invalidField === 'fullName' ? 'true' : undefined}
+                        aria-describedby={
+                          invalidField === 'fullName' ? 'student-form-error' : undefined
+                        }
+                        onChange={(e) => {
+                          setFullName(e.target.value);
+                          clearFieldError('fullName');
+                        }}
                         placeholder="Ej. María Gómez"
-                        className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                        className={`h-12 ${BASE_CONTROL_CLASSES} ${
+                          invalidField === 'fullName'
+                            ? INVALID_CONTROL_CLASSES
+                            : VALID_CONTROL_CLASSES
+                        }`}
                       />
                     </div>
 
@@ -324,15 +408,27 @@ export function StudentLeadForm({
                         Correo electrónico
                       </label>
                       <input
+                        ref={emailRef}
                         id="student-email"
                         name="email"
                         type="email"
                         required
                         autoComplete="email"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        aria-invalid={invalidField === 'email' ? 'true' : undefined}
+                        aria-describedby={
+                          invalidField === 'email' ? 'student-form-error' : undefined
+                        }
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          clearFieldError('email');
+                        }}
                         placeholder="maria@correo.com"
-                        className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                        className={`h-12 ${BASE_CONTROL_CLASSES} ${
+                          invalidField === 'email'
+                            ? INVALID_CONTROL_CLASSES
+                            : VALID_CONTROL_CLASSES
+                        }`}
                       />
                     </div>
                   </div>
@@ -346,15 +442,27 @@ export function StudentLeadForm({
                         WhatsApp
                       </label>
                       <input
+                        ref={phoneRef}
                         id="student-phone"
                         name="phone"
                         type="tel"
                         required
                         autoComplete="tel"
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
+                        aria-invalid={invalidField === 'phone' ? 'true' : undefined}
+                        aria-describedby={
+                          invalidField === 'phone' ? 'student-form-error' : undefined
+                        }
+                        onChange={(e) => {
+                          setPhone(e.target.value);
+                          clearFieldError('phone');
+                        }}
                         placeholder="+1 809 000 0000"
-                        className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                        className={`h-12 ${BASE_CONTROL_CLASSES} ${
+                          invalidField === 'phone'
+                            ? INVALID_CONTROL_CLASSES
+                            : VALID_CONTROL_CLASSES
+                        }`}
                       />
                     </div>
 
@@ -366,11 +474,28 @@ export function StudentLeadForm({
                         Nivel estimado
                       </label>
                       <select
+                        ref={englishLevelRef}
                         id="student-level"
                         name="english_level"
+                        required
                         value={englishLevel}
-                        onChange={(e) => setEnglishLevel(e.target.value)}
-                        className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                        aria-invalid={
+                          invalidField === 'englishLevel' ? 'true' : undefined
+                        }
+                        aria-describedby={
+                          invalidField === 'englishLevel'
+                            ? 'student-form-error'
+                            : undefined
+                        }
+                        onChange={(e) => {
+                          setEnglishLevel(e.target.value);
+                          clearFieldError('englishLevel');
+                        }}
+                        className={`h-12 ${BASE_CONTROL_CLASSES} ${
+                          invalidField === 'englishLevel'
+                            ? INVALID_CONTROL_CLASSES
+                            : VALID_CONTROL_CLASSES
+                        }`}
                       >
                         {ENGLISH_LEVELS.map((level) => (
                           <option key={level} value={level}>
@@ -389,14 +514,26 @@ export function StudentLeadForm({
                       Objetivo
                     </label>
                     <textarea
+                      ref={goalRef}
                       id="student-goal"
                       name="goal"
                       required
                       rows={3}
                       value={goal}
-                      onChange={(e) => setGoal(e.target.value)}
+                      aria-invalid={invalidField === 'goal' ? 'true' : undefined}
+                      aria-describedby={
+                        invalidField === 'goal' ? 'student-form-error' : undefined
+                      }
+                      onChange={(e) => {
+                        setGoal(e.target.value);
+                        clearFieldError('goal');
+                      }}
                       placeholder="Cuéntanos para qué quieres aprender inglés y qué días u horarios te funcionan mejor."
-                      className="mt-1.5 block w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 py-3 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
+                      className={`py-3 ${BASE_CONTROL_CLASSES} ${
+                        invalidField === 'goal'
+                          ? INVALID_CONTROL_CLASSES
+                          : VALID_CONTROL_CLASSES
+                      }`}
                     />
                   </div>
 
