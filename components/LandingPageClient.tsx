@@ -9,25 +9,37 @@ import { TeachersSection } from '@/components/TeachersSection';
 import { PlansSection } from '@/components/PlansSection';
 import { StudentLeadForm } from '@/components/StudentLeadForm';
 import { TeacherLeadForm } from '@/components/TeacherLeadForm';
+import { TrialFloatingButton } from '@/components/TrialFloatingButton';
+import { TrialBookingModal } from '@/components/TrialBookingModal';
 import { Footer } from '@/components/Footer';
 import { SHOW_TEACHER_SECTION } from '@/lib/features';
 
 export function LandingPageClient() {
   const [selectedPlan, setSelectedPlan] = useState<string>('');
+  const [trialModalOpen, setTrialModalOpen] = useState(false);
 
-  function handleSelectPlan(planName: string) {
-    setSelectedPlan(planName);
+  function openTrialFlow() {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setTrialModalOpen(true);
+      return;
+    }
+
     const target = document.getElementById('quiero-aprender');
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
+  function handleSelectPlan(planName: string) {
+    setSelectedPlan(planName);
+    openTrialFlow();
+  }
+
   return (
     <div className="min-h-screen bg-white pb-24 text-[#111111] md:pb-0">
       <Navbar />
       <main>
-        <HeroSection />
+        <HeroSection onBookTrial={() => setTrialModalOpen(true)} />
         <HowItWorksSection />
         <TeachersSection />
         <PlansSection onSelectPlan={handleSelectPlan} />
@@ -38,6 +50,13 @@ export function LandingPageClient() {
         {SHOW_TEACHER_SECTION && <TeacherLeadForm />}
       </main>
       <Footer />
+      <TrialFloatingButton onClick={() => setTrialModalOpen(true)} />
+      <TrialBookingModal
+        open={trialModalOpen}
+        onClose={() => setTrialModalOpen(false)}
+        selectedPlan={selectedPlan}
+        onClearPlan={() => setSelectedPlan('')}
+      />
       <MobileBottomNav />
     </div>
   );

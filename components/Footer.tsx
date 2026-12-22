@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { AdminNavLink } from '@/components/AdminNavLink';
 import { LingoBridgeLogo } from '@/components/LingoBridgeLogo';
 import { SHOW_TEACHER_SECTION } from '@/lib/features';
 
@@ -36,12 +36,7 @@ export function Footer() {
           <a href="#profesores" className="transition-colors hover:text-[#111111]">
             Profesores
           </a>
-          <Link
-            href="/admin"
-            className="text-xs text-[#5B616E] underline-offset-4 transition-colors hover:text-[#111111] hover:underline"
-          >
-            Admin
-          </Link>
+          <AdminNavLink />
         </nav>
       </div>
     </footer>

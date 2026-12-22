@@ -29,6 +29,10 @@ interface StudentLeadFormProps {
   onClearPlan: () => void;
 }
 
+interface StudentLeadFormContentProps extends StudentLeadFormProps {
+  idPrefix?: string;
+}
+
 interface SubmittedData {
   fullName: string;
   email: string;
@@ -48,10 +52,11 @@ const VALID_CONTROL_CLASSES =
 const INVALID_CONTROL_CLASSES =
   'border-[#F45B35] bg-[#FFF8F6] ring-2 ring-[#F45B35]/25 focus:border-red-500 focus:ring-red-500/25';
 
-export function StudentLeadForm({
+export function StudentLeadFormContent({
   selectedPlan,
   onClearPlan,
-}: StudentLeadFormProps) {
+  idPrefix = 'student',
+}: StudentLeadFormContentProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -217,52 +222,14 @@ export function StudentLeadForm({
       })
     : '';
 
-  return (
-    <section
-      id="quiero-aprender"
-      className="scroll-mt-20 bg-[#FDEFE4]/60 py-20 md:py-24"
-    >
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-14 items-start">
-          <ScrollReveal className="lg:col-span-5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C8F34A] px-4 py-1.5 text-xs font-semibold text-[#111111]">
-              <Sparkle className="h-3.5 w-3.5 fill-[#111111]" aria-hidden="true" />
-              Clase de prueba
-            </span>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111] md:text-4xl text-balance">
-              Quiero aprender{' '}
-              <span className="text-[#F45B35]">inglés</span>
-            </h2>
-            <p className="mt-4 text-base leading-relaxed text-[#5B616E]">
-              Déjanos tus datos para coordinar tu clase de prueba y asignarte un
-              profesor compatible con tu nivel y horario. Respondemos el mismo
-              día por WhatsApp o correo.
-            </p>
+  const errorId = `${idPrefix}-form-error`;
+  const nameId = `${idPrefix}-name`;
+  const emailId = `${idPrefix}-email`;
+  const phoneId = `${idPrefix}-phone`;
+  const levelId = `${idPrefix}-level`;
+  const goalId = `${idPrefix}-goal`;
 
-            <div className="mt-8 space-y-3">
-              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow transition-transform duration-200 ease-out hover:-translate-y-0.5">
-                <p className="font-display text-sm font-bold text-[#111111]">
-                  Evaluación sin compromiso
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-[#5B616E]">
-                  Confirmamos tu nivel actual antes de elegir tu plan mensual.
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow transition-transform duration-200 ease-out hover:-translate-y-0.5">
-                <p className="font-display text-sm font-bold text-[#111111]">
-                  Contacto directo por WhatsApp
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-[#5B616E]">
-                  Al enviar el formulario podrás abrir una conversación directa
-                  con nuestro equipo con tus datos listos.
-                </p>
-              </div>
-            </div>
-          </ScrollReveal>
-
-          <ScrollReveal staggerIndex={1} className="lg:col-span-7">
-            <div className="soft-card-shadow rounded-3xl bg-white p-7 sm:p-9">
-              {submitted ? (
+  return submitted ? (
                 <div className="space-y-6">
                   <div className="flex items-start gap-3">
                     <span
@@ -355,7 +322,7 @@ export function StudentLeadForm({
 
                   {errorMessage && (
                     <div
-                      id="student-form-error"
+                      id={errorId}
                       role="alert"
                       className="flex items-start gap-2.5 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800"
                     >
@@ -370,14 +337,14 @@ export function StudentLeadForm({
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <div>
                       <label
-                        htmlFor="student-name"
+                        htmlFor={nameId}
                         className="block text-sm font-semibold text-[#111111]"
                       >
                         Nombre completo
                       </label>
                       <input
                         ref={fullNameRef}
-                        id="student-name"
+                        id={nameId}
                         name="full_name"
                         type="text"
                         required
@@ -385,7 +352,7 @@ export function StudentLeadForm({
                         value={fullName}
                         aria-invalid={invalidField === 'fullName' ? 'true' : undefined}
                         aria-describedby={
-                          invalidField === 'fullName' ? 'student-form-error' : undefined
+                          invalidField === 'fullName' ? errorId : undefined
                         }
                         onChange={(e) => {
                           setFullName(e.target.value);
@@ -402,14 +369,14 @@ export function StudentLeadForm({
 
                     <div>
                       <label
-                        htmlFor="student-email"
+                        htmlFor={emailId}
                         className="block text-sm font-semibold text-[#111111]"
                       >
                         Correo electrónico
                       </label>
                       <input
                         ref={emailRef}
-                        id="student-email"
+                        id={emailId}
                         name="email"
                         type="email"
                         required
@@ -417,7 +384,7 @@ export function StudentLeadForm({
                         value={email}
                         aria-invalid={invalidField === 'email' ? 'true' : undefined}
                         aria-describedby={
-                          invalidField === 'email' ? 'student-form-error' : undefined
+                          invalidField === 'email' ? errorId : undefined
                         }
                         onChange={(e) => {
                           setEmail(e.target.value);
@@ -436,14 +403,14 @@ export function StudentLeadForm({
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <div>
                       <label
-                        htmlFor="student-phone"
+                        htmlFor={phoneId}
                         className="block text-sm font-semibold text-[#111111]"
                       >
                         WhatsApp
                       </label>
                       <input
                         ref={phoneRef}
-                        id="student-phone"
+                        id={phoneId}
                         name="phone"
                         type="tel"
                         required
@@ -451,7 +418,7 @@ export function StudentLeadForm({
                         value={phone}
                         aria-invalid={invalidField === 'phone' ? 'true' : undefined}
                         aria-describedby={
-                          invalidField === 'phone' ? 'student-form-error' : undefined
+                          invalidField === 'phone' ? errorId : undefined
                         }
                         onChange={(e) => {
                           setPhone(e.target.value);
@@ -468,14 +435,14 @@ export function StudentLeadForm({
 
                     <div>
                       <label
-                        htmlFor="student-level"
+                        htmlFor={levelId}
                         className="block text-sm font-semibold text-[#111111]"
                       >
                         Nivel estimado
                       </label>
                       <select
                         ref={englishLevelRef}
-                        id="student-level"
+                        id={levelId}
                         name="english_level"
                         required
                         value={englishLevel}
@@ -483,9 +450,7 @@ export function StudentLeadForm({
                           invalidField === 'englishLevel' ? 'true' : undefined
                         }
                         aria-describedby={
-                          invalidField === 'englishLevel'
-                            ? 'student-form-error'
-                            : undefined
+                          invalidField === 'englishLevel' ? errorId : undefined
                         }
                         onChange={(e) => {
                           setEnglishLevel(e.target.value);
@@ -508,28 +473,28 @@ export function StudentLeadForm({
 
                   <div>
                     <label
-                      htmlFor="student-goal"
+                      htmlFor={goalId}
                       className="block text-sm font-semibold text-[#111111]"
                     >
                       Objetivo
                     </label>
                     <textarea
                       ref={goalRef}
-                      id="student-goal"
+                      id={goalId}
                       name="goal"
                       required
                       rows={3}
                       value={goal}
                       aria-invalid={invalidField === 'goal' ? 'true' : undefined}
                       aria-describedby={
-                        invalidField === 'goal' ? 'student-form-error' : undefined
+                        invalidField === 'goal' ? errorId : undefined
                       }
                       onChange={(e) => {
                         setGoal(e.target.value);
                         clearFieldError('goal');
                       }}
                       placeholder="Cuéntanos para qué quieres aprender inglés y qué días u horarios te funcionan mejor."
-                      className={`py-3 ${BASE_CONTROL_CLASSES} ${
+                      className={`min-h-[104px] resize-y py-3 ${BASE_CONTROL_CLASSES} ${
                         invalidField === 'goal'
                           ? INVALID_CONTROL_CLASSES
                           : VALID_CONTROL_CLASSES
@@ -548,7 +513,69 @@ export function StudentLeadForm({
                     {submitting ? 'Enviando solicitud...' : 'Solicitar clase de prueba'}
                   </button>
                 </form>
-              )}
+  );
+}
+
+export function StudentLeadForm({
+  selectedPlan,
+  onClearPlan,
+}: StudentLeadFormProps) {
+  return (
+    <section
+      id="quiero-aprender"
+      className="hidden md:block scroll-mt-20 bg-[#FDEFE4]/60 py-20 md:py-24"
+    >
+      <div className="mx-auto max-w-6xl px-6">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-14 items-start">
+          <ScrollReveal className="lg:col-span-5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C8F34A] px-4 py-1.5 text-xs font-semibold text-[#111111]">
+              <Sparkle
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              Clase de prueba
+            </span>
+            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111] md:text-4xl text-balance">
+              Quiero aprender{' '}
+              <span className="text-[#F45B35]">inglés</span>
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-[#5B616E]">
+              Déjanos tus datos para coordinar tu clase de prueba y asignarte un
+              profesor compatible con tu nivel y horario. Respondemos el mismo
+              día por WhatsApp o correo.
+            </p>
+
+            <div className="mt-8 space-y-3">
+              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow transition-transform duration-200 ease-out hover:-translate-y-0.5">
+                <p className="font-display text-sm font-bold text-[#111111]">
+                  Evaluación sin compromiso
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#5B616E]">
+                  Confirmamos tu nivel actual antes de elegir tu plan mensual.
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white/85 px-5 py-4 soft-card-shadow transition-transform duration-200 ease-out hover:-translate-y-0.5">
+                <p className="font-display text-sm font-bold text-[#111111]">
+                  Contacto directo por WhatsApp
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#5B616E]">
+                  Al enviar el formulario podrás abrir una conversación directa
+                  con nuestro equipo con tus datos listos.
+                </p>
+              </div>
+            </div>
+          </ScrollReveal>
+
+          <ScrollReveal staggerIndex={1} className="lg:col-span-7">
+            <div className="soft-card-shadow rounded-3xl bg-white p-7 sm:p-9">
+              <StudentLeadFormContent
+                selectedPlan={selectedPlan}
+                onClearPlan={onClearPlan}
+                idPrefix="student"
+              />
             </div>
           </ScrollReveal>
         </div>

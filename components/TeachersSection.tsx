@@ -154,7 +154,10 @@ function TeacherCard({ teacher }: { teacher: TeacherProfile }) {
 
 export function TeachersSection() {
   return (
-    <section id="profesores" className="scroll-mt-20 bg-[#F6F7F8] py-20 md:py-24">
+    <section
+      id="profesores"
+      className="scroll-mt-20 bg-[#FDEFE4]/60 py-20 md:bg-[#F6F7F8] md:py-24"
+    >
       <div className="mx-auto max-w-6xl px-6">
         <ScrollReveal>
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">

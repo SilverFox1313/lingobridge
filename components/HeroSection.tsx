@@ -118,7 +118,11 @@ function HeroLiveClassesCard({ variant = 'desktop' }: HeroLiveClassesCardProps) 
   );
 }
 
-export function HeroSection() {
+interface HeroSectionProps {
+  onBookTrial?: () => void;
+}
+
+export function HeroSection({ onBookTrial }: HeroSectionProps) {
   const [imageError, setImageError] = useState(false);
 
   return (
@@ -193,6 +197,12 @@ export function HeroSection() {
             <div className="lb-hero-fade-up lb-delay-150 mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
               <a
                 href="#quiero-aprender"
+                onClick={(event) => {
+                  if (onBookTrial && window.innerWidth < 768) {
+                    event.preventDefault();
+                    onBookTrial();
+                  }
+                }}
                 className="inline-flex h-12 w-full sm:w-auto items-center justify-center rounded-full bg-[#F45B35] px-7 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.55)] transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-[#DF4924] hover:-translate-y-0.5 hover:shadow-[0_18px_34px_-10px_rgba(244,91,53,0.62)] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2"
               >
                 Reservar clase de prueba
