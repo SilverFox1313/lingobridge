@@ -36,7 +36,7 @@ export function LandingPageClient() {
   }
 
   return (
-    <div className="min-h-screen bg-white pb-24 text-[#111111] md:pb-0">
+    <div className="min-h-screen bg-white text-[#111111]">
       <Navbar />
       <main>
         <HeroSection onBookTrial={() => setTrialModalOpen(true)} />

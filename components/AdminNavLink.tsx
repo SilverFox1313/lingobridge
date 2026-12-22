@@ -61,7 +61,7 @@ export function AdminNavLink() {
         onClick={handleClick}
         aria-disabled={isNavigating ? 'true' : undefined}
         tabIndex={isNavigating ? -1 : undefined}
-        className={`text-xs text-[#5B616E] underline-offset-4 transition-colors hover:text-[#111111] hover:underline ${
+        className={`shrink-0 whitespace-nowrap text-sm text-[#5B616E] transition-colors hover:text-[#111111] ${
           isNavigating ? 'pointer-events-none cursor-wait opacity-50' : ''
         }`}
       >
