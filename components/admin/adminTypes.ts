@@ -67,7 +67,7 @@ export const ADMIN_MODULES: AdminModuleMeta[] = [
     shortName: 'Leads',
     description:
       'Seguimiento de leads de estudiantes y postulaciones docentes.',
-    status: 'En preparación',
+    status: 'Listo',
     icon: Inbox,
     iconBg: 'bg-[#FDEFE4]',
     iconColor: 'text-[#F45B35]',
@@ -77,7 +77,7 @@ export const ADMIN_MODULES: AdminModuleMeta[] = [
     name: 'Directorio de perfiles',
     shortName: 'Perfiles',
     description: 'Altas, estados y tarifas por hora de profesores y alumnos.',
-    status: 'Próximamente',
+    status: 'Listo',
     icon: Users,
     iconBg: 'bg-[#C8F34A]/45',
     iconColor: 'text-[#111111]',
@@ -132,30 +132,95 @@ export function getLeadTypeLabel(type: LeadType): string {
   return type === 'student' ? 'Estudiante' : 'Profesor';
 }
 
+export const LEAD_STATUS_OPTIONS: Array<{
+  value: LeadStatus;
+  label: string;
+}> = [
+  { value: 'new', label: 'Pendiente' },
+  { value: 'contacted', label: 'Contactado' },
+  { value: 'approved', label: 'Convertido' },
+  { value: 'rejected', label: 'Descartado' },
+];
+
 export function getLeadStatusMeta(status: LeadStatus): {
   label: string;
   badgeClass: string;
+  selectClass: string;
 } {
   switch (status) {
     case 'new':
       return {
-        label: 'Nuevo',
+        label: 'Pendiente',
         badgeClass: 'bg-[#FDEFE4] text-[#F45B35]',
+        selectClass:
+          'border-[#F45B35]/25 bg-[#FDEFE4] text-[#D84622] focus:ring-[#F45B35]/30',
       };
     case 'contacted':
       return {
         label: 'Contactado',
         badgeClass: 'bg-amber-100 text-amber-900',
+        selectClass:
+          'border-amber-200 bg-amber-50 text-amber-900 focus:ring-amber-300/50',
       };
     case 'approved':
       return {
-        label: 'Aprobado',
+        label: 'Convertido',
         badgeClass: 'bg-[#C8F34A] text-[#111111]',
+        selectClass:
+          'border-[#a8d428] bg-[#C8F34A]/80 text-[#111111] focus:ring-[#8db818]/40',
       };
     case 'rejected':
       return {
-        label: 'Rechazado',
+        label: 'Descartado',
         badgeClass: 'bg-slate-100 text-[#5B616E]',
+        selectClass:
+          'border-slate-200 bg-slate-100 text-[#5B616E] focus:ring-slate-300/60',
+      };
+  }
+}
+
+export function getProfileStatusMeta(status: 'active' | 'inactive' | 'pending'): {
+  label: string;
+  badgeClass: string;
+} {
+  switch (status) {
+    case 'active':
+      return {
+        label: 'Activo',
+        badgeClass: 'bg-[#C8F34A] text-[#111111]',
+      };
+    case 'inactive':
+      return {
+        label: 'Inactivo',
+        badgeClass: 'bg-slate-100 text-[#5B616E]',
+      };
+    case 'pending':
+      return {
+        label: 'Pendiente',
+        badgeClass: 'bg-amber-100 text-amber-900',
+      };
+  }
+}
+
+export function getProfileRoleBadgeMeta(role: 'admin' | 'teacher' | 'student'): {
+  label: string;
+  badgeClass: string;
+} {
+  switch (role) {
+    case 'teacher':
+      return {
+        label: 'Profesor',
+        badgeClass: 'bg-indigo-50 text-[#252263]',
+      };
+    case 'student':
+      return {
+        label: 'Estudiante',
+        badgeClass: 'bg-[#FDEFE4] text-[#F45B35]',
+      };
+    case 'admin':
+      return {
+        label: 'Admin',
+        badgeClass: 'bg-[#111111] text-white',
       };
   }
 }
@@ -193,4 +258,36 @@ export function formatShortDate(iso: string): string {
     month: 'short',
     year: 'numeric',
   }).format(parsed);
+}
+
+export function formatDateTime(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return new Intl.DateTimeFormat('es-ES', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(parsed);
+}
+
+export function getSafeExternalUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getWhatsAppHref(phone: string | null): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 7) return null;
+  return `https://wa.me/${digits}`;
 }

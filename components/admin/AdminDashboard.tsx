@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { LogOut, Menu, X } from 'lucide-react';
 import { LingoBridgeLogo } from '@/components/LingoBridgeLogo';
 import { AdminOverview } from '@/components/admin/AdminOverview';
+import { AdminLeadsSection } from '@/components/admin/AdminLeadsSection';
+import { AdminProfilesSection } from '@/components/admin/AdminProfilesSection';
 import { AdminModulePlaceholder } from '@/components/admin/AdminModulePlaceholder';
 import {
   ADMIN_NAV_ITEMS,
@@ -214,6 +216,10 @@ export function AdminDashboard() {
               adminName={displayName}
               onNavigate={handleNavigate}
             />
+          ) : activeSection === 'leads' ? (
+            <AdminLeadsSection />
+          ) : activeSection === 'profiles' ? (
+            <AdminProfilesSection />
           ) : (
             <AdminModulePlaceholder
               moduleId={activeSection}
