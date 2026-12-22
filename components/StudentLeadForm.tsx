@@ -286,12 +286,35 @@ export function StudentLeadFormContent({
             source,
             submittedAt: new Date().toISOString(),
           }),
-        }).catch((notifyError) => {
-          console.warn(
-            '[StudentLeadForm] Telegram notification failed (lead already saved):',
-            notifyError
-          );
-        });
+        })
+          .then(async (res) => {
+            const data = (await res.json().catch(() => null)) as {
+              ok?: boolean;
+              skipped?: boolean;
+              reason?: string;
+              diagnosticCode?: string;
+              message?: string;
+            } | null;
+
+            if (!res.ok || data?.ok === false) {
+              console.warn(
+                '[StudentLeadForm] Telegram notification diagnostic (lead already saved):',
+                {
+                  httpStatus: res.status,
+                  skipped: Boolean(data?.skipped),
+                  reason: data?.reason ?? null,
+                  diagnosticCode: data?.diagnosticCode ?? null,
+                  message: data?.message ?? null,
+                }
+              );
+            }
+          })
+          .catch((notifyError) => {
+            console.warn(
+              '[StudentLeadForm] Telegram notification failed (lead already saved):',
+              notifyError
+            );
+          });
       } catch (notifySyncError) {
         console.warn(
           '[StudentLeadForm] Could not dispatch Telegram notification (lead already saved):',

@@ -93,11 +93,12 @@ alter table public.lessons enable row level security;
 alter table public.payments enable row level security;
 
 -- Permisos de esquema y tablas explícitos
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
 
 grant select, insert, update, delete on table public.profiles to authenticated;
 grant insert on table public.leads to anon, authenticated;
 grant select, update, delete on table public.leads to authenticated;
+grant select on table public.leads to service_role;
 grant select, insert, update, delete on table public.assignments to authenticated;
 grant select, insert, update, delete on table public.lessons to authenticated;
 grant select, insert, update, delete on table public.payments to authenticated;
