@@ -139,18 +139,18 @@ export function HeroSection({ onBookTrial }: HeroSectionProps) {
             className="pointer-events-none hidden lg:block absolute inset-0 z-0"
           >
             {/* Asymmetric upper-left stars */}
-            <div className="absolute left-8 xl:left-14 top-6 flex flex-col items-start gap-1 text-amber-400 opacity-65 scale-90">
+            <div className="goku-levitate-stars pointer-events-none absolute left-8 xl:left-14 top-6 flex flex-col items-start gap-1 text-amber-400 opacity-65">
               <Star className="h-9 w-9 -rotate-12 stroke-[1.6]" />
               <Star className="ml-10 -mt-2 h-5 w-5 rotate-12 stroke-[1.7]" />
             </div>
 
             {/* Live classes card elevated near subtitle/buttons band, shifted slightly inward */}
-            <div className="lb-hero-fade-left absolute left-2 xl:left-6 top-[57%] origin-left">
+            <div className="goku-levitate-left pointer-events-none absolute left-2 xl:left-6 top-[57%] origin-left opacity-[0.78]">
               <HeroLiveClassesCard variant="desktop" />
             </div>
 
             {/* Right rating card floating organically in background */}
-            <div className="lb-hero-fade-right absolute right-2 xl:right-6 top-24 origin-right blur-[0.3px]">
+            <div className="goku-levitate-right pointer-events-none absolute right-2 xl:right-6 top-24 origin-right opacity-[0.62] blur-[0.3px]">
               <HeroRatingCard variant="desktop" />
             </div>
           </div>
