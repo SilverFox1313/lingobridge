@@ -22,6 +22,33 @@ const AVATAR_MONOS = [
   { label: 'A', bg: 'bg-[#111111] text-white' },
 ];
 
+const VERIFIED_TEACHER_AVATARS = [
+  {
+    name: 'Mariana Torres',
+    initial: 'M',
+    photoUrl:
+      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=900&q=80',
+    imagePosition: 'object-top',
+    fallbackBg: 'bg-[#252263] text-white',
+  },
+  {
+    name: 'Gabriel Ramírez',
+    initial: 'G',
+    photoUrl:
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=900&q=80',
+    imagePosition: 'object-top',
+    fallbackBg: 'bg-[#F45B35] text-white',
+  },
+  {
+    name: 'Camila Navarro',
+    initial: 'C',
+    photoUrl:
+      'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=900&q=80',
+    imagePosition: 'object-[50%_18%]',
+    fallbackBg: 'bg-[#111111] text-white',
+  },
+];
+
 interface HeroRatingCardProps {
   variant?: 'desktop' | 'compact';
 }
@@ -124,6 +151,9 @@ interface HeroSectionProps {
 
 export function HeroSection({ onBookTrial }: HeroSectionProps) {
   const [imageError, setImageError] = useState(false);
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>(
+    {}
+  );
 
   return (
     <section
@@ -158,14 +188,32 @@ export function HeroSection({ onBookTrial }: HeroSectionProps) {
           {/* Center Foreground Column (z-10, airy wide measure) */}
           <div className="relative z-10 mx-auto w-full max-w-4xl xl:max-w-5xl text-center">
             {/* Top lime social proof pill */}
-            <div className="lb-hero-fade-up inline-flex items-center gap-2.5 rounded-full bg-[#C8F34A] pl-1.5 pr-4 py-1.5 text-xs font-semibold text-[#111111] shadow-[0_8px_20px_-10px_rgba(17,17,17,0.18)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-10px_rgba(17,17,17,0.24)]">
+            <div className="lb-hero-fade-up inline-flex items-center gap-2.5 rounded-full bg-[#C8F34A] pl-1.5 pr-4 py-1 text-xs font-semibold text-[#111111] shadow-[0_8px_20px_-10px_rgba(17,17,17,0.18)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-10px_rgba(17,17,17,0.24)]">
               <span className="flex items-center -space-x-1.5" aria-hidden="true">
-                {AVATAR_MONOS.map((av) => (
+                {VERIFIED_TEACHER_AVATARS.map((teacher) => (
                   <span
-                    key={`top-${av.label}`}
-                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-[#C8F34A] ${av.bg}`}
+                    key={teacher.name}
+                    className={`relative flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-bold ring-2 ring-[#C8F34A] ${teacher.fallbackBg}`}
                   >
-                    {av.label}
+                    {!failedAvatars[teacher.name] ? (
+                      <Image
+                        src={teacher.photoUrl}
+                        alt=""
+                        width={48}
+                        height={48}
+                        sizes="24px"
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedAvatars((prev) => ({
+                            ...prev,
+                            [teacher.name]: true,
+                          }))
+                        }
+                        className={`h-full w-full object-cover ${teacher.imagePosition}`}
+                      />
+                    ) : (
+                      <span>{teacher.initial}</span>
+                    )}
                   </span>
                 ))}
               </span>
