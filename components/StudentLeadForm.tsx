@@ -65,6 +65,7 @@ export function StudentLeadFormContent({
   const [countryIso, setCountryIso] = useState<string>(DEFAULT_COUNTRY_ISO);
   const [phone, setPhone] = useState('');
   const [englishLevel, setEnglishLevel] = useState<string>('Básico');
+  const [hasLevelInteracted, setHasLevelInteracted] = useState(false);
   const [goal, setGoal] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -398,6 +399,7 @@ export function StudentLeadFormContent({
     setCountryIso(DEFAULT_COUNTRY_ISO);
     setPhone('');
     setEnglishLevel('Básico');
+    setHasLevelInteracted(false);
     setGoal('');
     setErrorMessage(null);
     setInvalidField(null);
@@ -426,6 +428,8 @@ export function StudentLeadFormContent({
   const selectedCountryOption =
     COUNTRY_DIAL_CODES.find((c) => c.iso === countryIso) ??
     COUNTRY_DIAL_CODES[0];
+  const hasPhoneInteracted =
+    phone.trim().length > 0 || countryIso !== DEFAULT_COUNTRY_ISO;
   const goalLength = goal.length;
   const isGoalAtLimit = goalLength >= GOAL_MAX_LENGTH;
   const isGoalNearLimit = !isGoalAtLimit && goalLength >= GOAL_MAX_LENGTH - 50;
@@ -611,17 +615,27 @@ export function StudentLeadFormContent({
                       </label>
                       <div className="mt-1.5 flex items-stretch gap-2">
                         <div
-                          className={`relative flex h-12 w-[98px] shrink-0 items-center justify-between rounded-2xl border px-3 text-sm font-semibold text-[#111111] transition-colors focus-within:bg-white focus-within:ring-2 ${
+                          className={`relative flex h-12 w-[98px] shrink-0 items-center justify-between rounded-2xl border px-3 text-sm transition-colors focus-within:bg-white focus-within:ring-2 ${
                             invalidField === 'phone'
                               ? 'border-[#F45B35] bg-[#FFF8F6] ring-2 ring-[#F45B35]/25 focus-within:border-red-500 focus-within:ring-red-500/25'
                               : 'border-slate-200 bg-[#F6F7F8] focus-within:border-[#F45B35] focus-within:ring-[#F45B35]/20'
                           }`}
                         >
-                          <span className="tabular-nums whitespace-nowrap text-xs sm:text-sm">
+                          <span
+                            className={`tabular-nums whitespace-nowrap text-xs transition-colors sm:text-sm ${
+                              hasPhoneInteracted
+                                ? 'font-medium text-[#111111]'
+                                : 'font-normal text-slate-400'
+                            }`}
+                          >
                             {selectedCountryOption.shortLabel}
                           </span>
                           <ChevronDown
-                            className="h-3.5 w-3.5 shrink-0 text-[#5B616E]"
+                            className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+                              hasPhoneInteracted
+                                ? 'text-[#5B616E]'
+                                : 'text-slate-400'
+                            }`}
                             aria-hidden="true"
                           />
                           <select
@@ -633,10 +647,14 @@ export function StudentLeadFormContent({
                               setCountryIso(e.target.value);
                               clearFieldError('phone');
                             }}
-                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                            className="absolute inset-0 h-full w-full cursor-pointer text-[#111111] opacity-0"
                           >
                             {COUNTRY_DIAL_CODES.map((country) => (
-                              <option key={country.iso} value={country.iso}>
+                              <option
+                                key={country.iso}
+                                value={country.iso}
+                                className="bg-white text-[#111111]"
+                              >
                                 {country.label} ({country.dialCode})
                               </option>
                             ))}
@@ -680,34 +698,53 @@ export function StudentLeadFormContent({
                       >
                         Nivel estimado
                       </label>
-                      <select
-                        ref={englishLevelRef}
-                        id={levelId}
-                        name="english_level"
-                        required
-                        value={englishLevel}
-                        aria-invalid={
-                          invalidField === 'englishLevel' ? 'true' : undefined
-                        }
-                        aria-describedby={
-                          invalidField === 'englishLevel' ? errorId : undefined
-                        }
-                        onChange={(e) => {
-                          setEnglishLevel(e.target.value);
-                          clearFieldError('englishLevel');
-                        }}
-                        className={`h-12 ${BASE_CONTROL_CLASSES} ${
-                          invalidField === 'englishLevel'
-                            ? INVALID_CONTROL_CLASSES
-                            : VALID_CONTROL_CLASSES
-                        }`}
-                      >
-                        {ENGLISH_LEVELS.map((level) => (
-                          <option key={level} value={level}>
-                            {level}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="relative mt-1.5">
+                        <select
+                          ref={englishLevelRef}
+                          id={levelId}
+                          name="english_level"
+                          required
+                          value={englishLevel}
+                          aria-invalid={
+                            invalidField === 'englishLevel' ? 'true' : undefined
+                          }
+                          aria-describedby={
+                            invalidField === 'englishLevel' ? errorId : undefined
+                          }
+                          onChange={(e) => {
+                            setEnglishLevel(e.target.value);
+                            setHasLevelInteracted(true);
+                            clearFieldError('englishLevel');
+                          }}
+                          className={`block h-12 w-full cursor-pointer appearance-none rounded-2xl border pl-4 pr-10 text-sm transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+                            hasLevelInteracted
+                              ? 'text-[#111111]'
+                              : 'text-slate-400'
+                          } ${
+                            invalidField === 'englishLevel'
+                              ? INVALID_CONTROL_CLASSES
+                              : VALID_CONTROL_CLASSES
+                          }`}
+                        >
+                          {ENGLISH_LEVELS.map((level) => (
+                            <option
+                              key={level}
+                              value={level}
+                              className="bg-white text-[#111111]"
+                            >
+                              {level}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className={`pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 transition-colors ${
+                            hasLevelInteracted
+                              ? 'text-[#5B616E]'
+                              : 'text-slate-400'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
                     </div>
                   </div>
 
