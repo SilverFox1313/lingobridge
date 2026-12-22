@@ -1,0 +1,196 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  CalendarRange,
+  Inbox,
+  LayoutDashboard,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import type { LeadStatus, LeadType } from '@/types/database';
+
+export type AdminSectionId =
+  | 'overview'
+  | 'leads'
+  | 'profiles'
+  | 'assignments'
+  | 'payments';
+
+export type AdminModuleId = Exclude<AdminSectionId, 'overview'>;
+
+export interface AdminModuleMeta {
+  id: AdminModuleId;
+  name: string;
+  shortName: string;
+  description: string;
+  status: 'En preparación' | 'Próximamente' | 'Listo';
+  icon: LucideIcon;
+  iconBg: string;
+  iconColor: string;
+}
+
+export const ADMIN_NAV_ITEMS: Array<{
+  id: AdminSectionId;
+  label: string;
+  icon: LucideIcon;
+}> = [
+  {
+    id: 'overview',
+    label: 'Resumen general',
+    icon: LayoutDashboard,
+  },
+  {
+    id: 'leads',
+    label: 'Gestión de solicitudes (leads)',
+    icon: Inbox,
+  },
+  {
+    id: 'profiles',
+    label: 'Directorio de perfiles',
+    icon: Users,
+  },
+  {
+    id: 'assignments',
+    label: 'Asignaciones mensuales',
+    icon: CalendarRange,
+  },
+  {
+    id: 'payments',
+    label: 'Ingresos y pagos',
+    icon: Wallet,
+  },
+];
+
+export const ADMIN_MODULES: AdminModuleMeta[] = [
+  {
+    id: 'leads',
+    name: 'Gestión de solicitudes (leads)',
+    shortName: 'Leads',
+    description:
+      'Seguimiento de leads de estudiantes y postulaciones docentes.',
+    status: 'En preparación',
+    icon: Inbox,
+    iconBg: 'bg-[#FDEFE4]',
+    iconColor: 'text-[#F45B35]',
+  },
+  {
+    id: 'profiles',
+    name: 'Directorio de perfiles',
+    shortName: 'Perfiles',
+    description: 'Altas, estados y tarifas por hora de profesores y alumnos.',
+    status: 'Próximamente',
+    icon: Users,
+    iconBg: 'bg-[#C8F34A]/45',
+    iconColor: 'text-[#111111]',
+  },
+  {
+    id: 'assignments',
+    name: 'Asignaciones mensuales',
+    shortName: 'Asignaciones',
+    description: 'Vínculo entre estudiante, profesor, plan y día de cobro.',
+    status: 'Próximamente',
+    icon: CalendarRange,
+    iconBg: 'bg-indigo-50',
+    iconColor: 'text-[#252263]',
+  },
+  {
+    id: 'payments',
+    name: 'Ingresos y pagos',
+    shortName: 'Pagos',
+    description:
+      'Balance mensual entre cobros de estudiantes y pagos docentes.',
+    status: 'Próximamente',
+    icon: Wallet,
+    iconBg: 'bg-emerald-50',
+    iconColor: 'text-emerald-700',
+  },
+];
+
+export function isAdminSectionId(value: string | null): value is AdminSectionId {
+  return (
+    value === 'overview' ||
+    value === 'leads' ||
+    value === 'profiles' ||
+    value === 'assignments' ||
+    value === 'payments'
+  );
+}
+
+export function getModuleStatusBadgeClass(
+  status: AdminModuleMeta['status']
+): string {
+  switch (status) {
+    case 'Listo':
+      return 'bg-[#C8F34A] text-[#111111]';
+    case 'En preparación':
+      return 'bg-amber-100 text-amber-900';
+    case 'Próximamente':
+      return 'bg-[#FDEFE4] text-[#F45B35]';
+  }
+}
+
+export function getLeadTypeLabel(type: LeadType): string {
+  return type === 'student' ? 'Estudiante' : 'Profesor';
+}
+
+export function getLeadStatusMeta(status: LeadStatus): {
+  label: string;
+  badgeClass: string;
+} {
+  switch (status) {
+    case 'new':
+      return {
+        label: 'Nuevo',
+        badgeClass: 'bg-[#FDEFE4] text-[#F45B35]',
+      };
+    case 'contacted':
+      return {
+        label: 'Contactado',
+        badgeClass: 'bg-amber-100 text-amber-900',
+      };
+    case 'approved':
+      return {
+        label: 'Aprobado',
+        badgeClass: 'bg-[#C8F34A] text-[#111111]',
+      };
+    case 'rejected':
+      return {
+        label: 'Rechazado',
+        badgeClass: 'bg-slate-100 text-[#5B616E]',
+      };
+  }
+}
+
+export function getCurrentMonthKey(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+export function getCurrentMonthLabel(): string {
+  const now = new Date();
+  const formatted = new Intl.DateTimeFormat('es-ES', {
+    month: 'long',
+    year: 'numeric',
+  }).format(now);
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+export function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+export function formatShortDate(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return new Intl.DateTimeFormat('es-ES', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed);
+}
