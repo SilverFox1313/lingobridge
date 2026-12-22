@@ -4,15 +4,19 @@ import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Loader2,
   MessageCircle,
   Sparkle,
   X,
 } from 'lucide-react';
 import {
+  COUNTRY_DIAL_CODES,
+  DEFAULT_COUNTRY_ISO,
+  GOAL_MAX_LENGTH,
   buildStudentWhatsAppUrl,
   isValidEmail,
-  isValidPhone,
+  normalizeAndFormatPhone,
 } from '@/lib/validation';
 import { ScrollReveal } from '@/components/ScrollReveal';
 
@@ -58,6 +62,7 @@ export function StudentLeadFormContent({
 }: StudentLeadFormContentProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [countryIso, setCountryIso] = useState<string>(DEFAULT_COUNTRY_ISO);
   const [phone, setPhone] = useState('');
   const [englishLevel, setEnglishLevel] = useState<string>('Básico');
   const [goal, setGoal] = useState('');
@@ -114,6 +119,15 @@ export function StudentLeadFormContent({
     setErrorMessage(null);
     setInvalidField(null);
 
+    const selectedCountry =
+      COUNTRY_DIAL_CODES.find((c) => c.iso === countryIso) ??
+      COUNTRY_DIAL_CODES[0];
+    const normalizedPhone = normalizeAndFormatPhone(
+      selectedCountry.dialCode,
+      phone
+    );
+    const trimmedGoal = goal.trim();
+
     if (fullName.trim().length < 2) {
       focusInvalidField('fullName', fullNameRef, 'Ingresa tu nombre completo.');
       return;
@@ -126,11 +140,23 @@ export function StudentLeadFormContent({
       );
       return;
     }
-    if (!isValidPhone(phone)) {
+    if (!normalizedPhone.hasValidChars) {
       focusInvalidField(
         'phone',
         phoneRef,
-        'Ingresa un número de WhatsApp válido.'
+        'Ingresa solo dígitos en tu número de WhatsApp.'
+      );
+      return;
+    }
+    if (
+      normalizedPhone.localDigits.length < 7 ||
+      normalizedPhone.localDigits.length > 15 ||
+      normalizedPhone.totalDigits > 15
+    ) {
+      focusInvalidField(
+        'phone',
+        phoneRef,
+        'Ingresa un número de WhatsApp válido (entre 7 y 15 dígitos en total).'
       );
       return;
     }
@@ -142,7 +168,7 @@ export function StudentLeadFormContent({
       );
       return;
     }
-    if (goal.trim().length < 5) {
+    if (trimmedGoal.length < 5) {
       focusInvalidField(
         'goal',
         goalRef,
@@ -150,10 +176,18 @@ export function StudentLeadFormContent({
       );
       return;
     }
+    if (trimmedGoal.length > GOAL_MAX_LENGTH) {
+      focusInvalidField(
+        'goal',
+        goalRef,
+        `Tu objetivo no puede superar los ${GOAL_MAX_LENGTH} caracteres.`
+      );
+      return;
+    }
 
     const composedGoal = selectedPlan
-      ? `[Interés: ${selectedPlan}] ${goal.trim()}`
-      : goal.trim();
+      ? `[Interés: ${selectedPlan}] ${trimmedGoal}`
+      : trimmedGoal;
 
     const hasSupabaseUrl = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim());
     const hasSupabaseAnonKey = Boolean(
@@ -175,22 +209,22 @@ export function StudentLeadFormContent({
     try {
       const { isSupabaseConfigured, supabase } = await import('@/lib/supabase');
 
+      const trimmedName = fullName.trim();
+      const trimmedEmail = email.trim();
+      const trimmedPhone = normalizedPhone.formatted;
+
       if (!isSupabaseConfigured || !supabase) {
         setSubmitted({
-          fullName: fullName.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
+          fullName: trimmedName,
+          email: trimmedEmail,
+          phone: trimmedPhone,
           englishLevel,
-          goal: goal.trim(),
+          goal: trimmedGoal,
           selectedPlan,
           savedToDatabase: false,
         });
         return;
       }
-      const trimmedName = fullName.trim();
-      const trimmedEmail = email.trim();
-      const trimmedPhone = phone.trim();
-      const trimmedGoal = goal.trim();
 
       const payload = {
         type: 'student' as const,
@@ -361,6 +395,7 @@ export function StudentLeadFormContent({
     setSubmitted(null);
     setFullName('');
     setEmail('');
+    setCountryIso(DEFAULT_COUNTRY_ISO);
     setPhone('');
     setEnglishLevel('Básico');
     setGoal('');
@@ -382,9 +417,18 @@ export function StudentLeadFormContent({
   const errorId = `${idPrefix}-form-error`;
   const nameId = `${idPrefix}-name`;
   const emailId = `${idPrefix}-email`;
+  const countryCodeId = `${idPrefix}-country-code`;
   const phoneId = `${idPrefix}-phone`;
   const levelId = `${idPrefix}-level`;
   const goalId = `${idPrefix}-goal`;
+  const goalCounterId = `${idPrefix}-goal-counter`;
+
+  const selectedCountryOption =
+    COUNTRY_DIAL_CODES.find((c) => c.iso === countryIso) ??
+    COUNTRY_DIAL_CODES[0];
+  const goalLength = goal.length;
+  const isGoalAtLimit = goalLength >= GOAL_MAX_LENGTH;
+  const isGoalNearLimit = !isGoalAtLimit && goalLength >= GOAL_MAX_LENGTH - 50;
 
   return submitted ? (
                 <div className="space-y-6">
@@ -565,29 +609,68 @@ export function StudentLeadFormContent({
                       >
                         WhatsApp
                       </label>
-                      <input
-                        ref={phoneRef}
-                        id={phoneId}
-                        name="phone"
-                        type="tel"
-                        required
-                        autoComplete="tel"
-                        value={phone}
-                        aria-invalid={invalidField === 'phone' ? 'true' : undefined}
-                        aria-describedby={
-                          invalidField === 'phone' ? errorId : undefined
-                        }
-                        onChange={(e) => {
-                          setPhone(e.target.value);
-                          clearFieldError('phone');
-                        }}
-                        placeholder="+1 809 000 0000"
-                        className={`h-12 ${BASE_CONTROL_CLASSES} ${
-                          invalidField === 'phone'
-                            ? INVALID_CONTROL_CLASSES
-                            : VALID_CONTROL_CLASSES
-                        }`}
-                      />
+                      <div className="mt-1.5 flex items-stretch gap-2">
+                        <div
+                          className={`relative flex h-12 w-[98px] shrink-0 items-center justify-between rounded-2xl border px-3 text-sm font-semibold text-[#111111] transition-colors focus-within:bg-white focus-within:ring-2 ${
+                            invalidField === 'phone'
+                              ? 'border-[#F45B35] bg-[#FFF8F6] ring-2 ring-[#F45B35]/25 focus-within:border-red-500 focus-within:ring-red-500/25'
+                              : 'border-slate-200 bg-[#F6F7F8] focus-within:border-[#F45B35] focus-within:ring-[#F45B35]/20'
+                          }`}
+                        >
+                          <span className="tabular-nums whitespace-nowrap text-xs sm:text-sm">
+                            {selectedCountryOption.shortLabel}
+                          </span>
+                          <ChevronDown
+                            className="h-3.5 w-3.5 shrink-0 text-[#5B616E]"
+                            aria-hidden="true"
+                          />
+                          <select
+                            id={countryCodeId}
+                            name="country_code"
+                            aria-label="Código de país"
+                            value={countryIso}
+                            onChange={(e) => {
+                              setCountryIso(e.target.value);
+                              clearFieldError('phone');
+                            }}
+                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                          >
+                            {COUNTRY_DIAL_CODES.map((country) => (
+                              <option key={country.iso} value={country.iso}>
+                                {country.label} ({country.dialCode})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <input
+                          ref={phoneRef}
+                          id={phoneId}
+                          name="phone"
+                          type="tel"
+                          inputMode="tel"
+                          required
+                          autoComplete="tel-national"
+                          maxLength={20}
+                          value={phone}
+                          aria-invalid={
+                            invalidField === 'phone' ? 'true' : undefined
+                          }
+                          aria-describedby={
+                            invalidField === 'phone' ? errorId : undefined
+                          }
+                          onChange={(e) => {
+                            setPhone(e.target.value);
+                            clearFieldError('phone');
+                          }}
+                          placeholder="809 000 0000"
+                          className={`h-12 min-w-0 flex-1 rounded-2xl border px-4 text-sm text-[#111111] tabular-nums placeholder:text-slate-400 transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
+                            invalidField === 'phone'
+                              ? INVALID_CONTROL_CLASSES
+                              : VALID_CONTROL_CLASSES
+                          }`}
+                        />
+                      </div>
                     </div>
 
                     <div>
@@ -641,13 +724,16 @@ export function StudentLeadFormContent({
                       name="goal"
                       required
                       rows={3}
+                      maxLength={GOAL_MAX_LENGTH}
                       value={goal}
                       aria-invalid={invalidField === 'goal' ? 'true' : undefined}
                       aria-describedby={
-                        invalidField === 'goal' ? errorId : undefined
+                        invalidField === 'goal'
+                          ? `${errorId} ${goalCounterId}`
+                          : goalCounterId
                       }
                       onChange={(e) => {
-                        setGoal(e.target.value);
+                        setGoal(e.target.value.slice(0, GOAL_MAX_LENGTH));
                         clearFieldError('goal');
                       }}
                       placeholder="Cuéntanos para qué quieres aprender inglés y qué días u horarios te funcionan mejor."
@@ -657,6 +743,21 @@ export function StudentLeadFormContent({
                           : VALID_CONTROL_CLASSES
                       }`}
                     />
+                    <div className="mt-1.5 flex items-center justify-end">
+                      <span
+                        id={goalCounterId}
+                        aria-live="polite"
+                        className={`text-xs tabular-nums transition-colors ${
+                          isGoalAtLimit
+                            ? 'font-semibold text-[#F45B35]'
+                            : isGoalNearLimit
+                              ? 'font-medium text-amber-600'
+                              : 'text-[#5B616E]'
+                        }`}
+                      >
+                        {goalLength} / {GOAL_MAX_LENGTH}
+                      </span>
+                    </div>
                   </div>
 
                   <button

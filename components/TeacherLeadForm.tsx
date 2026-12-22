@@ -2,7 +2,11 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
-import { isValidEmail, isValidExternalVideoUrl } from '@/lib/validation';
+import {
+  AVAILABILITY_MAX_LENGTH,
+  isValidEmail,
+  isValidExternalVideoUrl,
+} from '@/lib/validation';
 
 export function TeacherLeadForm() {
   const [fullName, setFullName] = useState('');
@@ -30,8 +34,15 @@ export function TeacherLeadForm() {
       setErrorMessage('Ingresa un correo electrónico válido.');
       return;
     }
-    if (availability.trim().length < 5) {
+    const trimmedAvailability = availability.trim();
+    if (trimmedAvailability.length < 5) {
       setErrorMessage('Indica tu disponibilidad horaria semanal.');
+      return;
+    }
+    if (trimmedAvailability.length > AVAILABILITY_MAX_LENGTH) {
+      setErrorMessage(
+        `Tu disponibilidad no puede superar los ${AVAILABILITY_MAX_LENGTH} caracteres.`
+      );
       return;
     }
 
@@ -66,7 +77,7 @@ export function TeacherLeadForm() {
         email: email.trim().toLowerCase(),
         phone: null,
         english_level: null,
-        goal_or_availability: availability.trim(),
+        goal_or_availability: trimmedAvailability,
         video_url: videoUrl.trim(),
         desired_rate: parsedRate,
         status: 'new',
@@ -254,11 +265,32 @@ export function TeacherLeadForm() {
                       name="goal_or_availability"
                       type="text"
                       required
+                      maxLength={AVAILABILITY_MAX_LENGTH}
                       value={availability}
-                      onChange={(e) => setAvailability(e.target.value)}
+                      aria-describedby="teacher-availability-counter"
+                      onChange={(e) =>
+                        setAvailability(
+                          e.target.value.slice(0, AVAILABILITY_MAX_LENGTH)
+                        )
+                      }
                       placeholder="Ej. Lunes a viernes, 6:00 p. m. a 9:00 p. m. (AST)"
                       className="mt-1.5 block h-12 w-full rounded-2xl border border-slate-200 bg-[#F6F7F8] px-4 text-sm text-[#111111] placeholder:text-slate-400 transition-colors focus:border-[#F45B35] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F45B35]/20"
                     />
+                    <div className="mt-1.5 flex items-center justify-end">
+                      <span
+                        id="teacher-availability-counter"
+                        aria-live="polite"
+                        className={`text-xs tabular-nums transition-colors ${
+                          availability.length >= AVAILABILITY_MAX_LENGTH
+                            ? 'font-semibold text-[#F45B35]'
+                            : availability.length >= AVAILABILITY_MAX_LENGTH - 50
+                              ? 'font-medium text-amber-600'
+                              : 'text-[#5B616E]'
+                        }`}
+                      >
+                        {availability.length} / {AVAILABILITY_MAX_LENGTH}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-12">
