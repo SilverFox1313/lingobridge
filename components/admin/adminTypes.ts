@@ -98,7 +98,7 @@ export const ADMIN_MODULES: AdminModuleMeta[] = [
     shortName: 'Pagos',
     description:
       'Balance mensual entre cobros de estudiantes y pagos docentes.',
-    status: 'Próximamente',
+    status: 'Listo',
     icon: Wallet,
     iconBg: 'bg-emerald-50',
     iconColor: 'text-emerald-700',
@@ -274,12 +274,114 @@ export function getCurrentMonthKey(): string {
 }
 
 export function getCurrentMonthLabel(): string {
-  const now = new Date();
+  return formatMonthLabel(getCurrentMonthKey());
+}
+
+export function formatMonthLabel(monthKey: string): string {
+  const match = /^(\d{4})-(\d{2})/.exec(monthKey);
+  if (!match) return monthKey;
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const date = new Date(year, monthIndex, 1);
+  if (Number.isNaN(date.getTime())) return monthKey;
   const formatted = new Intl.DateTimeFormat('es-ES', {
     month: 'long',
     year: 'numeric',
-  }).format(now);
+  }).format(date);
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+export const PAYMENT_STATUS_OPTIONS: Array<{
+  value: 'pending' | 'paid';
+  label: string;
+}> = [
+  { value: 'pending', label: 'Pendiente' },
+  { value: 'paid', label: 'Pagado' },
+];
+
+export function getPaymentStatusMeta(status: 'pending' | 'paid'): {
+  label: string;
+  badgeClass: string;
+} {
+  return status === 'paid'
+    ? { label: 'Pagado', badgeClass: 'bg-[#C8F34A] text-[#111111]' }
+    : { label: 'Pendiente', badgeClass: 'bg-[#FDEFE4] text-[#F45B35]' };
+}
+
+export function getPaymentTypeMeta(type: 'student_income' | 'teacher_payout'): {
+  label: string;
+  shortLabel: string;
+  badgeClass: string;
+} {
+  return type === 'student_income'
+    ? {
+        label: 'Cobro de estudiante',
+        shortLabel: 'Cobro',
+        badgeClass: 'bg-emerald-50 text-emerald-700',
+      }
+    : {
+        label: 'Pago a profesor',
+        shortLabel: 'Pago',
+        badgeClass: 'bg-indigo-50 text-[#252263]',
+      };
+}
+
+export interface MonthlyPaymentStats {
+  incomeTotal: number;
+  incomePaid: number;
+  incomePending: number;
+  payoutTotal: number;
+  payoutPaid: number;
+  payoutPending: number;
+  netBalance: number;
+  pendingCount: number;
+  pendingAmount: number;
+}
+
+export function computeMonthlyPaymentStats(
+  rows: ReadonlyArray<{
+    type: 'student_income' | 'teacher_payout';
+    amount: number;
+    status: 'paid' | 'pending';
+  }>
+): MonthlyPaymentStats {
+  let incomePaid = 0;
+  let incomePending = 0;
+  let payoutPaid = 0;
+  let payoutPending = 0;
+  let pendingCount = 0;
+
+  for (const row of rows) {
+    const amount = Number(row.amount) || 0;
+    if (row.type === 'student_income') {
+      if (row.status === 'paid') {
+        incomePaid += amount;
+      } else {
+        incomePending += amount;
+        pendingCount += 1;
+      }
+    } else if (row.status === 'paid') {
+      payoutPaid += amount;
+    } else {
+      payoutPending += amount;
+      pendingCount += 1;
+    }
+  }
+
+  const incomeTotal = incomePaid + incomePending;
+  const payoutTotal = payoutPaid + payoutPending;
+
+  return {
+    incomeTotal,
+    incomePaid,
+    incomePending,
+    payoutTotal,
+    payoutPaid,
+    payoutPending,
+    netBalance: incomeTotal - payoutTotal,
+    pendingCount,
+    pendingAmount: incomePending + payoutPending,
+  };
 }
 
 export function formatCurrency(amount: number): string {

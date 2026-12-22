@@ -8,6 +8,7 @@ import { AdminOverview } from '@/components/admin/AdminOverview';
 import { AdminLeadsSection } from '@/components/admin/AdminLeadsSection';
 import { AdminProfilesSection } from '@/components/admin/AdminProfilesSection';
 import { AdminAssignmentsSection } from '@/components/admin/AdminAssignmentsSection';
+import { AdminPaymentsSection } from '@/components/admin/AdminPaymentsSection';
 import { AdminModulePlaceholder } from '@/components/admin/AdminModulePlaceholder';
 import {
   ADMIN_NAV_ITEMS,
@@ -223,6 +224,8 @@ export function AdminDashboard() {
             <AdminProfilesSection />
           ) : activeSection === 'assignments' ? (
             <AdminAssignmentsSection />
+          ) : activeSection === 'payments' ? (
+            <AdminPaymentsSection />
           ) : (
             <AdminModulePlaceholder
               moduleId={activeSection}

@@ -14,6 +14,7 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type { Lead } from '@/types/database';
 import {
   ADMIN_MODULES,
+  computeMonthlyPaymentStats,
   formatCurrency,
   formatShortDate,
   getCurrentMonthKey,
@@ -178,15 +179,10 @@ export function AdminOverview({ adminName, onNavigate }: AdminOverviewProps) {
           getFriendlySourceError('Pagos', paymentsRes.error.message)
         );
       } else {
-        for (const row of paymentsRes.data ?? []) {
-          const amount = Number(row.amount) || 0;
-          if (row.type === 'student_income') {
-            monthIncome += amount;
-          } else if (row.type === 'teacher_payout') {
-            monthPayouts += amount;
-          }
-        }
-        monthBalance = monthIncome - monthPayouts;
+        const stats = computeMonthlyPaymentStats(paymentsRes.data ?? []);
+        monthIncome = stats.incomeTotal;
+        monthPayouts = stats.payoutTotal;
+        monthBalance = stats.netBalance;
       }
 
       let recentLeads: RecentLead[] = [];
