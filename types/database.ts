@@ -1,7 +1,13 @@
 export type UserRole = 'admin' | 'teacher' | 'student';
 export type ProfileStatus = 'active' | 'inactive' | 'pending';
 export type LeadType = 'student' | 'teacher';
-export type LeadStatus = 'new' | 'contacted' | 'approved' | 'rejected';
+export type LeadStatus =
+  | 'new'
+  | 'pending'
+  | 'contacted'
+  | 'approved'
+  | 'converted'
+  | 'rejected';
 export type AssignmentStatus = 'active' | 'paused' | 'pending_payment';
 export type LessonStatus = 'completed' | 'cancelled';
 export type PaymentType = 'student_income' | 'teacher_payout';

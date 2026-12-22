@@ -97,13 +97,20 @@ create policy "Admins manage all profiles"
   with check (public.is_admin());
 
 -- Políticas: leads (solo inserción anónima/pública controlada; lectura/gestión solo admin)
+grant usage on schema public to anon, authenticated;
+grant insert on table public.leads to anon, authenticated;
+grant select, update, delete on table public.leads to authenticated;
+
+drop policy if exists "Public can submit leads" on public.leads;
 create policy "Public can submit leads"
   on public.leads for insert
   to anon, authenticated
   with check (status = 'new');
 
+drop policy if exists "Admins manage leads" on public.leads;
 create policy "Admins manage leads"
   on public.leads for all
+  to authenticated
   using (public.is_admin())
   with check (public.is_admin());
 

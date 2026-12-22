@@ -113,7 +113,7 @@ export function AdminOverview({ adminName, onNavigate }: AdminOverviewProps) {
         client
           .from('leads')
           .select('id', { count: 'exact', head: true })
-          .eq('status', 'new'),
+          .in('status', ['new', 'pending']),
         client
           .from('profiles')
           .select('id', { count: 'exact', head: true })
@@ -136,6 +136,32 @@ export function AdminOverview({ adminName, onNavigate }: AdminOverviewProps) {
       ]);
 
       if (!active) return;
+
+      if (process.env.NODE_ENV !== 'production') {
+        console.info('[AdminOverview] leads query result:', {
+          pendingCount: pendingLeadsRes.count,
+          pendingStatus: pendingLeadsRes.status,
+          pendingError: pendingLeadsRes.error
+            ? {
+                code: pendingLeadsRes.error.code,
+                message: pendingLeadsRes.error.message,
+                details: pendingLeadsRes.error.details,
+                hint: pendingLeadsRes.error.hint,
+              }
+            : null,
+          recentCount: recentLeadsRes.data?.length ?? 0,
+          recentStatus: recentLeadsRes.status,
+          recentData: recentLeadsRes.data,
+          recentError: recentLeadsRes.error
+            ? {
+                code: recentLeadsRes.error.code,
+                message: recentLeadsRes.error.message,
+                details: recentLeadsRes.error.details,
+                hint: recentLeadsRes.error.hint,
+              }
+            : null,
+        });
+      }
 
       let pendingLeads: number | null = 0;
       if (pendingLeadsRes.error) {

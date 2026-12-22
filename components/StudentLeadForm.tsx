@@ -72,6 +72,7 @@ export function StudentLeadFormContent({
   const phoneRef = useRef<HTMLInputElement | null>(null);
   const englishLevelRef = useRef<HTMLSelectElement | null>(null);
   const goalRef = useRef<HTMLTextAreaElement | null>(null);
+  const isSubmittingRef = useRef(false);
 
   function clearFieldError(field: FieldKey) {
     if (invalidField === field) {
@@ -108,6 +109,9 @@ export function StudentLeadFormContent({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmittingRef.current || submitting) {
+      return;
+    }
     setErrorMessage(null);
     setInvalidField(null);
 
@@ -152,6 +156,21 @@ export function StudentLeadFormContent({
       ? `[Interés: ${selectedPlan}] ${goal.trim()}`
       : goal.trim();
 
+    const hasSupabaseUrl = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim());
+    const hasSupabaseAnonKey = Boolean(
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()
+    );
+
+    if (!hasSupabaseUrl || !hasSupabaseAnonKey) {
+      console.error(
+        '[StudentLeadForm] Missing Supabase public environment variables:',
+        {
+          hasSupabaseUrl,
+          hasSupabaseAnonKey,
+        }
+      );
+    }
+
     if (!isSupabaseConfigured || !supabase) {
       setSubmitted({
         fullName: fullName.trim(),
@@ -165,37 +184,152 @@ export function StudentLeadFormContent({
       return;
     }
 
+    isSubmittingRef.current = true;
     setSubmitting(true);
     try {
-      const { error } = await supabase.from('leads').insert({
-        type: 'student',
-        full_name: fullName.trim(),
-        email: email.trim().toLowerCase(),
-        phone: phone.trim(),
+      const trimmedName = fullName.trim();
+      const trimmedEmail = email.trim();
+      const trimmedPhone = phone.trim();
+      const trimmedGoal = goal.trim();
+
+      const payload = {
+        type: 'student' as const,
+        full_name: trimmedName,
+        email: trimmedEmail.toLowerCase(),
+        phone: trimmedPhone,
         english_level: englishLevel,
         goal_or_availability: composedGoal,
         video_url: null,
         desired_rate: null,
-        status: 'new',
-      });
+        status: 'new' as const,
+      };
+
+      const { error, status, statusText } = await supabase
+        .from('leads')
+        .insert(payload);
 
       if (error) {
+        const errRecord = error as unknown as Record<string, unknown>;
+        let serialized = '';
+        try {
+          serialized = JSON.stringify(
+            error,
+            error && typeof error === 'object'
+              ? Object.getOwnPropertyNames(error)
+              : undefined
+          );
+        } catch {
+          serialized = String(error);
+        }
+
+        const errorCode =
+          typeof errRecord?.code === 'string' ? errRecord.code : undefined;
+        const errorStatus =
+          typeof errRecord?.status === 'number' ? errRecord.status : status;
+
+        console.error('[StudentLeadForm] Supabase leads insert error:', {
+          typeofError: typeof error,
+          isErrorInstance: error instanceof Error,
+          httpStatus: status,
+          httpStatusText: statusText,
+          errorStatus,
+          code: errRecord?.code ?? null,
+          message: errRecord?.message ?? null,
+          details: errRecord?.details ?? null,
+          hint: errRecord?.hint ?? null,
+          serialized,
+        });
+
         setErrorMessage(
-          'No pudimos registrar tu solicitud en este momento. Intenta de nuevo en unos minutos.'
+          process.env.NODE_ENV !== 'production' && (errorCode || errorStatus)
+            ? `No pudimos registrar tu solicitud (${errorCode ?? `HTTP ${errorStatus}`}). Revisa Console/Network para ver el detalle.`
+            : 'No pudimos registrar tu solicitud en este momento. Intenta de nuevo en unos minutos.'
         );
         return;
       }
 
+      // Confirm registration immediately; Telegram notification never blocks or overrides success
       setSubmitted({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
+        fullName: trimmedName,
+        email: trimmedEmail,
+        phone: trimmedPhone,
         englishLevel,
-        goal: goal.trim(),
+        goal: trimmedGoal,
         selectedPlan,
         savedToDatabase: true,
       });
+
+      // Collect optional UTM/source metadata safely and notify Telegram asynchronously
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const utmParts = [
+          params.get('utm_source') && `src=${params.get('utm_source')}`,
+          params.get('utm_medium') && `med=${params.get('utm_medium')}`,
+          params.get('utm_campaign') && `cmp=${params.get('utm_campaign')}`,
+        ].filter(Boolean);
+        const source =
+          utmParts.length > 0
+            ? utmParts.join(' · ')
+            : window.location.pathname || 'landing';
+
+        void fetch('/api/notify-telegram-trial', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            fullName: trimmedName,
+            email: trimmedEmail,
+            phone: trimmedPhone,
+            englishLevel,
+            goal: trimmedGoal,
+            selectedPlan: selectedPlan || undefined,
+            source,
+            submittedAt: new Date().toISOString(),
+          }),
+        }).catch((notifyError) => {
+          console.warn(
+            '[StudentLeadForm] Telegram notification failed (lead already saved):',
+            notifyError
+          );
+        });
+      } catch (notifySyncError) {
+        console.warn(
+          '[StudentLeadForm] Could not dispatch Telegram notification (lead already saved):',
+          notifySyncError
+        );
+      }
+    } catch (unexpectedError) {
+      const errObj = unexpectedError as Record<string, unknown> | null;
+      let serialized = '';
+      try {
+        serialized = JSON.stringify(
+          unexpectedError,
+          unexpectedError && typeof unexpectedError === 'object'
+            ? Object.getOwnPropertyNames(unexpectedError)
+            : undefined
+        );
+      } catch {
+        serialized = String(unexpectedError);
+      }
+
+      console.error('[StudentLeadForm] Unexpected leads insert failure:', {
+        typeofError: typeof unexpectedError,
+        isErrorInstance: unexpectedError instanceof Error,
+        status: errObj?.status ?? null,
+        code: errObj?.code ?? null,
+        message:
+          typeof errObj?.message === 'string'
+            ? errObj.message
+            : String(unexpectedError),
+        details: errObj?.details ?? null,
+        hint: errObj?.hint ?? null,
+        serialized,
+      });
+      setErrorMessage(
+        'No pudimos registrar tu solicitud en este momento. Intenta de nuevo en unos minutos.'
+      );
     } finally {
+      isSubmittingRef.current = false;
       setSubmitting(false);
     }
   }

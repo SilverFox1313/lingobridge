@@ -115,12 +115,29 @@ export function AdminLeadsSection() {
     const client = supabase;
 
     async function loadLeads() {
-      const { data, error } = await client
+      const { data, error, status, statusText } = await client
         .from('leads')
         .select('*')
         .order('created_at', { ascending: false });
 
       if (!active) return;
+
+      if (process.env.NODE_ENV !== 'production') {
+        console.info('[AdminLeadsSection] leads query result:', {
+          httpStatus: status,
+          httpStatusText: statusText,
+          count: data?.length ?? 0,
+          data,
+          error: error
+            ? {
+                code: error.code,
+                message: error.message,
+                details: error.details,
+                hint: error.hint,
+              }
+            : null,
+        });
+      }
 
       if (error) {
         setErrorMsg(getFriendlyLeadsError(error.message));
@@ -142,7 +159,16 @@ export function AdminLeadsSection() {
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
       if (typeFilter !== 'all' && lead.type !== typeFilter) return false;
-      if (statusFilter !== 'all' && lead.status !== statusFilter) return false;
+      if (statusFilter !== 'all') {
+        const rawStatus = String(lead.status);
+        if (statusFilter === 'new') {
+          if (rawStatus !== 'new' && rawStatus !== 'pending') return false;
+        } else if (statusFilter === 'approved') {
+          if (rawStatus !== 'approved' && rawStatus !== 'converted') return false;
+        } else if (rawStatus !== statusFilter) {
+          return false;
+        }
+      }
       if (debouncedSearch) {
         const haystack = [
           lead.full_name,
