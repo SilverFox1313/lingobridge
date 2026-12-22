@@ -9,9 +9,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { User } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import type { Profile } from '@/types/database';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
+import type { Database, Profile } from '@/types/database';
 
 interface SignInResult {
   error: string | null;
@@ -29,9 +28,38 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-async function fetchProfile(userId: string): Promise<Profile | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase
+function isValidHttpUrl(value: string): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+const isSupabaseConfiguredEnv =
+  isValidHttpUrl(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? '') &&
+  (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? '').length > 0;
+
+let supabaseModulePromise: Promise<SupabaseClient<Database> | null> | null =
+  null;
+
+function loadSupabaseClient(): Promise<SupabaseClient<Database> | null> {
+  if (!isSupabaseConfiguredEnv) return Promise.resolve(null);
+  if (!supabaseModulePromise) {
+    supabaseModulePromise = import('@/lib/supabase').then(
+      (mod) => mod.supabase
+    );
+  }
+  return supabaseModulePromise;
+}
+
+async function fetchProfile(
+  client: SupabaseClient<Database>,
+  userId: string
+): Promise<Profile | null> {
+  const { data, error } = await client
     .from('profiles')
     .select('*')
     .eq('id', userId)
@@ -46,20 +74,24 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [loading, setLoading] = useState<boolean>(isSupabaseConfiguredEnv);
 
   useEffect(() => {
-    if (!supabase) {
+    if (!isSupabaseConfiguredEnv) {
       return;
     }
 
     let isMounted = true;
+    let unsubscribe: (() => void) | null = null;
 
     async function hydrateSession() {
       try {
+        const client = await loadSupabaseClient();
+        if (!client || !isMounted) return;
+
         const {
           data: { session },
-        } = await supabase!.auth.getSession();
+        } = await client.auth.getSession();
 
         if (!isMounted) return;
 
@@ -67,47 +99,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(currentUser);
 
         if (currentUser) {
-          const loadedProfile = await fetchProfile(currentUser.id);
+          const loadedProfile = await fetchProfile(client, currentUser.id);
           if (isMounted) setProfile(loadedProfile);
         } else {
           setProfile(null);
         }
+
+        const {
+          data: { subscription },
+        } = client.auth.onAuthStateChange((_event, nextSession) => {
+          const nextUser = nextSession?.user ?? null;
+          setUser(nextUser);
+
+          if (!nextUser) {
+            setProfile(null);
+            setLoading(false);
+            return;
+          }
+
+          void fetchProfile(client, nextUser.id).then((loadedProfile) => {
+            if (isMounted) {
+              setProfile(loadedProfile);
+              setLoading(false);
+            }
+          });
+        });
+
+        unsubscribe = () => subscription.unsubscribe();
       } finally {
         if (isMounted) setLoading(false);
       }
     }
 
-    hydrateSession();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      const nextUser = session?.user ?? null;
-      setUser(nextUser);
-
-      if (!nextUser) {
-        setProfile(null);
-        setLoading(false);
-        return;
-      }
-
-      void fetchProfile(nextUser.id).then((loadedProfile) => {
-        if (isMounted) {
-          setProfile(loadedProfile);
-          setLoading(false);
-        }
-      });
-    });
+    void hydrateSession();
 
     return () => {
       isMounted = false;
-      subscription.unsubscribe();
+      if (unsubscribe) unsubscribe();
     };
   }, []);
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<SignInResult> => {
-      if (!supabase) {
+      const client = await loadSupabaseClient();
+      if (!client) {
         return {
           error:
             'La conexión con Supabase aún no está configurada. Define NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY.',
@@ -115,21 +150,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await client.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
 
       if (error || !data.user) {
         return {
-          error: 'Correo o contraseña incorrectos. Verifica tus datos e inténtalo de nuevo.',
+          error:
+            'Correo o contraseña incorrectos. Verifica tus datos e inténtalo de nuevo.',
           profile: null,
         };
       }
 
-      const loadedProfile = await fetchProfile(data.user.id);
+      const loadedProfile = await fetchProfile(client, data.user.id);
       if (!loadedProfile) {
-        await supabase.auth.signOut();
+        await client.auth.signOut();
         return {
           error:
             'Tu cuenta aún no tiene un perfil asignado en LingoBridge. Contacta al administrador.',
@@ -145,8 +181,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
+    const client = await loadSupabaseClient();
+    if (client) {
+      await client.auth.signOut();
     }
     setUser(null);
     setProfile(null);
@@ -157,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       profile,
       loading,
-      isConfigured: isSupabaseConfigured,
+      isConfigured: isSupabaseConfiguredEnv,
       signIn,
       signOut,
     }),
