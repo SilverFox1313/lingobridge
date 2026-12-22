@@ -7,6 +7,7 @@ import { LingoBridgeLogo } from '@/components/LingoBridgeLogo';
 import { AdminOverview } from '@/components/admin/AdminOverview';
 import { AdminLeadsSection } from '@/components/admin/AdminLeadsSection';
 import { AdminProfilesSection } from '@/components/admin/AdminProfilesSection';
+import { AdminAssignmentsSection } from '@/components/admin/AdminAssignmentsSection';
 import { AdminModulePlaceholder } from '@/components/admin/AdminModulePlaceholder';
 import {
   ADMIN_NAV_ITEMS,
@@ -220,6 +221,8 @@ export function AdminDashboard() {
             <AdminLeadsSection />
           ) : activeSection === 'profiles' ? (
             <AdminProfilesSection />
+          ) : activeSection === 'assignments' ? (
+            <AdminAssignmentsSection />
           ) : (
             <AdminModulePlaceholder
               moduleId={activeSection}

@@ -87,7 +87,7 @@ export const ADMIN_MODULES: AdminModuleMeta[] = [
     name: 'Asignaciones mensuales',
     shortName: 'Asignaciones',
     description: 'Vínculo entre estudiante, profesor, plan y día de cobro.',
-    status: 'Próximamente',
+    status: 'Listo',
     icon: CalendarRange,
     iconBg: 'bg-indigo-50',
     iconColor: 'text-[#252263]',
@@ -221,6 +221,47 @@ export function getProfileRoleBadgeMeta(role: 'admin' | 'teacher' | 'student'): 
       return {
         label: 'Admin',
         badgeClass: 'bg-[#111111] text-white',
+      };
+  }
+}
+
+export const ASSIGNMENT_STATUS_OPTIONS: Array<{
+  value: 'active' | 'paused' | 'pending_payment';
+  label: string;
+}> = [
+  { value: 'active', label: 'Activa' },
+  { value: 'paused', label: 'Pausada' },
+  { value: 'pending_payment', label: 'Pago pendiente' },
+];
+
+export function getAssignmentStatusMeta(
+  status: 'active' | 'paused' | 'pending_payment'
+): {
+  label: string;
+  badgeClass: string;
+  selectClass: string;
+} {
+  switch (status) {
+    case 'active':
+      return {
+        label: 'Activa',
+        badgeClass: 'bg-[#C8F34A] text-[#111111]',
+        selectClass:
+          'border-[#a8d428] bg-[#C8F34A]/80 text-[#111111] focus:ring-[#8db818]/40',
+      };
+    case 'paused':
+      return {
+        label: 'Pausada',
+        badgeClass: 'bg-slate-100 text-[#5B616E]',
+        selectClass:
+          'border-slate-200 bg-slate-100 text-[#5B616E] focus:ring-slate-300/60',
+      };
+    case 'pending_payment':
+      return {
+        label: 'Pago pendiente',
+        badgeClass: 'bg-[#FDEFE4] text-[#F45B35]',
+        selectClass:
+          'border-[#F45B35]/25 bg-[#FDEFE4] text-[#D84622] focus:ring-[#F45B35]/30',
       };
   }
 }
