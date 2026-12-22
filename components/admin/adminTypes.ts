@@ -142,14 +142,30 @@ export const LEAD_STATUS_OPTIONS: Array<{
   { value: 'rejected', label: 'Descartado' },
 ];
 
+export function normalizeLeadStatus(status: string): LeadStatus {
+  switch (status) {
+    case 'new':
+    case 'pending':
+      return 'new';
+    case 'contacted':
+      return 'contacted';
+    case 'approved':
+    case 'converted':
+      return 'approved';
+    case 'rejected':
+      return 'rejected';
+    default:
+      return 'new';
+  }
+}
+
 export function getLeadStatusMeta(status: LeadStatus | string): {
   label: string;
   badgeClass: string;
   selectClass: string;
 } {
-  switch (status) {
+  switch (normalizeLeadStatus(String(status))) {
     case 'new':
-    case 'pending':
       return {
         label: 'Pendiente',
         badgeClass: 'bg-[#FDEFE4] text-[#F45B35]',
@@ -164,7 +180,6 @@ export function getLeadStatusMeta(status: LeadStatus | string): {
           'border-amber-200 bg-amber-50 text-amber-900 focus:ring-amber-300/50',
       };
     case 'approved':
-    case 'converted':
       return {
         label: 'Convertido',
         badgeClass: 'bg-[#C8F34A] text-[#111111]',
@@ -177,13 +192,6 @@ export function getLeadStatusMeta(status: LeadStatus | string): {
         badgeClass: 'bg-slate-100 text-[#5B616E]',
         selectClass:
           'border-slate-200 bg-slate-100 text-[#5B616E] focus:ring-slate-300/60',
-      };
-    default:
-      return {
-        label: status ? String(status) : 'Pendiente',
-        badgeClass: 'bg-[#FDEFE4] text-[#F45B35]',
-        selectClass:
-          'border-[#F45B35]/25 bg-[#FDEFE4] text-[#D84622] focus:ring-[#F45B35]/30',
       };
   }
 }

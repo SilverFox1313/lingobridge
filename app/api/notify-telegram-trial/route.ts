@@ -1,4 +1,6 @@
+import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
+import type { Database } from '@/types/database';
 
 interface TrialNotificationPayload {
   fullName: string;
@@ -15,9 +17,15 @@ interface TrialNotificationPayload {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 6;
+const RATE_LIMIT_MAX_ENTRIES = 1_000;
+const EMAIL_COOLDOWN_MS = 120_000;
+const EMAIL_COOLDOWN_MAX_ENTRIES = 1_000;
+const LEAD_VERIFICATION_WINDOW_MS = 5 * 60_000;
 const TELEGRAM_TIMEOUT_MS = 8_000;
 
 const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
+const emailCooldownStore = new Map<string, number>();
+let loggedMissingServiceRole = false;
 
 function escapeTelegramHtml(value: string): string {
   return value
@@ -33,19 +41,73 @@ function clampString(value: unknown, maxLength: number): string {
   return value.trim().slice(0, maxLength);
 }
 
+function getAllowedAppOrigin(): string | null {
+  const candidates = [process.env.APP_URL, process.env.NEXT_PUBLIC_SITE_URL];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    try {
+      const parsed = new URL(raw.trim());
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin.toLowerCase();
+      }
+    } catch {
+      // Ignore invalid env URL
+    }
+  }
+  return null;
+}
+
 function isSameOriginRequest(request: NextRequest): boolean {
-  const origin = request.headers.get('origin');
-  if (!origin) return true;
+  const fetchSite = request.headers.get('sec-fetch-site')?.toLowerCase();
+  if (fetchSite === 'cross-site') {
+    return false;
+  }
 
-  const host =
-    request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-  if (!host) return true;
+  const origin = request.headers.get('origin')?.trim() ?? '';
+  const rawHost =
+    request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '';
+  const host = rawHost.split(',')[0]?.trim().toLowerCase() ?? '';
+  const isProduction = process.env.NODE_ENV === 'production';
 
+  if (!origin) {
+    // Production rejects requests without Origin; dev allows local CLI smoke tests
+    return !isProduction;
+  }
+
+  let parsedOrigin: URL;
   try {
-    const parsedOrigin = new URL(origin);
-    return parsedOrigin.host === host;
+    parsedOrigin = new URL(origin);
   } catch {
     return false;
+  }
+
+  if (parsedOrigin.protocol !== 'https:' && parsedOrigin.protocol !== 'http:') {
+    return false;
+  }
+
+  const allowedAppOrigin = getAllowedAppOrigin();
+  if (allowedAppOrigin && parsedOrigin.origin.toLowerCase() === allowedAppOrigin) {
+    return true;
+  }
+
+  if (!host) {
+    return false;
+  }
+
+  return parsedOrigin.host.toLowerCase() === host;
+}
+
+function pruneRateLimitStore(now: number) {
+  for (const [key, entry] of rateLimitStore.entries()) {
+    if (now >= entry.resetAt) {
+      rateLimitStore.delete(key);
+    }
+  }
+
+  while (rateLimitStore.size >= RATE_LIMIT_MAX_ENTRIES) {
+    const oldestKey = rateLimitStore.keys().next().value;
+    if (oldestKey === undefined) break;
+    rateLimitStore.delete(oldestKey);
   }
 }
 
@@ -54,6 +116,10 @@ function checkRateLimit(clientKey: string): boolean {
   const entry = rateLimitStore.get(clientKey);
 
   if (!entry || now >= entry.resetAt) {
+    if (entry) {
+      rateLimitStore.delete(clientKey);
+    }
+    pruneRateLimitStore(now);
     rateLimitStore.set(clientKey, {
       count: 1,
       resetAt: now + RATE_LIMIT_WINDOW_MS,
@@ -69,14 +135,109 @@ function checkRateLimit(clientKey: string): boolean {
   return true;
 }
 
+function pruneEmailCooldownStore(now: number) {
+  for (const [key, expiresAt] of emailCooldownStore.entries()) {
+    if (now >= expiresAt) {
+      emailCooldownStore.delete(key);
+    }
+  }
+
+  while (emailCooldownStore.size >= EMAIL_COOLDOWN_MAX_ENTRIES) {
+    const oldestKey = emailCooldownStore.keys().next().value;
+    if (oldestKey === undefined) break;
+    emailCooldownStore.delete(oldestKey);
+  }
+}
+
+function isEmailOnCooldown(email: string): boolean {
+  const now = Date.now();
+  const expiresAt = emailCooldownStore.get(email);
+  if (expiresAt === undefined) return false;
+  if (now >= expiresAt) {
+    emailCooldownStore.delete(email);
+    return false;
+  }
+  return true;
+}
+
+function markEmailCooldown(email: string) {
+  const now = Date.now();
+  pruneEmailCooldownStore(now);
+  emailCooldownStore.set(email, now + EMAIL_COOLDOWN_MS);
+}
+
+async function verifyLeadExistsInDatabase(params: {
+  email: string;
+  fullName: string;
+}): Promise<{ verified: boolean; reason?: string }> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? '';
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    if (!loggedMissingServiceRole) {
+      loggedMissingServiceRole = true;
+      console.warn(
+        '[notify-telegram-trial] SUPABASE_SERVICE_ROLE_KEY is not set; skipping database lead verification. For zero-trust notifications, set SUPABASE_SERVICE_ROLE_KEY or trigger Telegram from a Supabase Database Webhook.'
+      );
+    }
+    return { verified: true };
+  }
+
+  try {
+    const adminClient = createClient<Database>(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const windowStartIso = new Date(
+      Date.now() - LEAD_VERIFICATION_WINDOW_MS
+    ).toISOString();
+
+    const { data, error } = await adminClient
+      .from('leads')
+      .select('id, full_name, email')
+      .eq('type', 'student')
+      .eq('email', params.email)
+      .gte('created_at', windowStartIso)
+      .order('created_at', { ascending: false })
+      .limit(5);
+
+    if (error) {
+      console.error(
+        '[notify-telegram-trial] Failed to verify lead in Supabase:',
+        error.code ?? error.message
+      );
+      return { verified: false, reason: 'lead_verification_error' };
+    }
+
+    const normalizedName = params.fullName.trim().toLowerCase();
+    const matched = (data ?? []).some(
+      (row) => row.full_name.trim().toLowerCase() === normalizedName
+    );
+
+    if (!matched) {
+      return { verified: false, reason: 'lead_not_verified' };
+    }
+
+    return { verified: true };
+  } catch (err) {
+    console.error(
+      '[notify-telegram-trial] Unexpected error verifying lead:',
+      err instanceof Error ? err.message : String(err)
+    );
+    return { verified: false, reason: 'lead_verification_error' };
+  }
+}
+
 function formatRegistrationDate(rawIso?: string): string {
   const parsed = rawIso ? new Date(rawIso) : new Date();
   const validDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-  return new Intl.DateTimeFormat('es-ES', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(validDate) + ' UTC';
+  return (
+    new Intl.DateTimeFormat('es-ES', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    }).format(validDate) + ' UTC'
+  );
 }
 
 function buildTelegramMessage(payload: TrialNotificationPayload): string {
@@ -131,7 +292,13 @@ export async function POST(request: NextRequest) {
   }
 
   const forwardedFor = request.headers.get('x-forwarded-for') ?? '';
-  const clientIp = forwardedFor.split(',')[0]?.trim() || 'unknown';
+  const realIp = request.headers.get('x-real-ip') ?? '';
+  const clientIp =
+    (forwardedFor.split(',')[0]?.trim() || realIp.trim() || 'unknown').slice(
+      0,
+      64
+    );
+
   if (!checkRateLimit(clientIp)) {
     return NextResponse.json(
       { ok: false, skipped: false, reason: 'rate_limited' },
@@ -174,6 +341,26 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (isEmailOnCooldown(email)) {
+    return NextResponse.json(
+      { ok: false, skipped: true, reason: 'duplicate_recent' },
+      { status: 429 }
+    );
+  }
+
+  const verification = await verifyLeadExistsInDatabase({ email, fullName });
+  if (!verification.verified) {
+    const status = verification.reason === 'lead_not_verified' ? 403 : 503;
+    return NextResponse.json(
+      {
+        ok: false,
+        skipped: false,
+        reason: verification.reason ?? 'lead_not_verified',
+      },
+      { status }
+    );
+  }
+
   const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
   const chatId = process.env.TELEGRAM_CHAT_ID?.trim() ?? '';
 
@@ -187,6 +374,8 @@ export async function POST(request: NextRequest) {
       reason: 'not_configured',
     });
   }
+
+  markEmailCooldown(email);
 
   const text = buildTelegramMessage({
     fullName,

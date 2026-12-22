@@ -65,7 +65,7 @@ create table if not exists public.payments (
   created_at timestamptz not null default now()
 );
 
--- Helper para verificar rol admin sin recursión en RLS
+-- Helper para verificar rol admin activo sin recursión en RLS
 create or replace function public.is_admin()
 returns boolean
 language sql
@@ -75,9 +75,15 @@ set search_path = public
 as $$
   select exists (
     select 1 from public.profiles
-    where id = auth.uid() and role = 'admin'
+    where id = auth.uid()
+      and role = 'admin'
+      and status = 'active'
   );
 $$;
+
+revoke all on function public.is_admin() from public;
+revoke execute on function public.is_admin() from anon, public;
+grant execute on function public.is_admin() to authenticated;
 
 -- Habilitar Row Level Security en todas las tablas
 alter table public.profiles enable row level security;
@@ -86,21 +92,31 @@ alter table public.assignments enable row level security;
 alter table public.lessons enable row level security;
 alter table public.payments enable row level security;
 
+-- Permisos de esquema y tablas explícitos
+grant usage on schema public to anon, authenticated;
+
+grant select, insert, update, delete on table public.profiles to authenticated;
+grant insert on table public.leads to anon, authenticated;
+grant select, update, delete on table public.leads to authenticated;
+grant select, insert, update, delete on table public.assignments to authenticated;
+grant select, insert, update, delete on table public.lessons to authenticated;
+grant select, insert, update, delete on table public.payments to authenticated;
+
 -- Políticas: profiles
+drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile"
   on public.profiles for select
+  to authenticated
   using (id = auth.uid() or public.is_admin());
 
+drop policy if exists "Admins manage all profiles" on public.profiles;
 create policy "Admins manage all profiles"
   on public.profiles for all
+  to authenticated
   using (public.is_admin())
   with check (public.is_admin());
 
 -- Políticas: leads (solo inserción anónima/pública controlada; lectura/gestión solo admin)
-grant usage on schema public to anon, authenticated;
-grant insert on table public.leads to anon, authenticated;
-grant select, update, delete on table public.leads to authenticated;
-
 drop policy if exists "Public can submit leads" on public.leads;
 create policy "Public can submit leads"
   on public.leads for insert
@@ -115,18 +131,24 @@ create policy "Admins manage leads"
   with check (public.is_admin());
 
 -- Políticas: assignments
+drop policy if exists "Participants view own assignments" on public.assignments;
 create policy "Participants view own assignments"
   on public.assignments for select
+  to authenticated
   using (student_id = auth.uid() or teacher_id = auth.uid() or public.is_admin());
 
+drop policy if exists "Admins manage assignments" on public.assignments;
 create policy "Admins manage assignments"
   on public.assignments for all
+  to authenticated
   using (public.is_admin())
   with check (public.is_admin());
 
 -- Políticas: lessons
+drop policy if exists "Participants view lessons for their assignments" on public.lessons;
 create policy "Participants view lessons for their assignments"
   on public.lessons for select
+  to authenticated
   using (
     public.is_admin()
     or exists (
@@ -136,8 +158,10 @@ create policy "Participants view lessons for their assignments"
     )
   );
 
+drop policy if exists "Teachers insert lessons for own assignments" on public.lessons;
 create policy "Teachers insert lessons for own assignments"
   on public.lessons for insert
+  to authenticated
   with check (
     public.is_admin()
     or exists (
@@ -146,17 +170,23 @@ create policy "Teachers insert lessons for own assignments"
     )
   );
 
+drop policy if exists "Admins manage lessons" on public.lessons;
 create policy "Admins manage lessons"
   on public.lessons for all
+  to authenticated
   using (public.is_admin())
   with check (public.is_admin());
 
 -- Políticas: payments
+drop policy if exists "Users view own payments" on public.payments;
 create policy "Users view own payments"
   on public.payments for select
+  to authenticated
   using (user_id = auth.uid() or public.is_admin());
 
+drop policy if exists "Admins manage payments" on public.payments;
 create policy "Admins manage payments"
   on public.payments for all
+  to authenticated
   using (public.is_admin())
   with check (public.is_admin());

@@ -19,10 +19,17 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && user && profile?.role === 'admin') {
+    if (loading || !user || !profile) return;
+
+    if (profile.status !== 'active') {
+      void signOut();
+      return;
+    }
+
+    if (profile.role === 'admin') {
       router.replace('/admin');
     }
-  }, [loading, user, profile, router]);
+  }, [loading, user, profile, router, signOut]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,6 +50,14 @@ export default function LoginPage() {
       if (result.error || !result.profile) {
         setErrorMessage(
           result.error ?? 'No se pudo iniciar sesión. Verifica tus credenciales.'
+        );
+        return;
+      }
+
+      if (result.profile.status !== 'active') {
+        await signOut();
+        setErrorMessage(
+          'Tu cuenta está inactiva o pendiente de aprobación. Contacta al administrador.'
         );
         return;
       }

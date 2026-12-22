@@ -100,7 +100,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (currentUser) {
           const loadedProfile = await fetchProfile(client, currentUser.id);
-          if (isMounted) setProfile(loadedProfile);
+          if (!isMounted) return;
+          if (!loadedProfile || loadedProfile.status !== 'active') {
+            await client.auth.signOut();
+            if (isMounted) {
+              setUser(null);
+              setProfile(null);
+            }
+          } else {
+            setProfile(loadedProfile);
+          }
         } else {
           setProfile(null);
         }
@@ -109,19 +118,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           data: { subscription },
         } = client.auth.onAuthStateChange((_event, nextSession) => {
           const nextUser = nextSession?.user ?? null;
-          setUser(nextUser);
 
           if (!nextUser) {
+            setUser(null);
             setProfile(null);
             setLoading(false);
             return;
           }
 
-          void fetchProfile(client, nextUser.id).then((loadedProfile) => {
-            if (isMounted) {
-              setProfile(loadedProfile);
-              setLoading(false);
+          void fetchProfile(client, nextUser.id).then(async (loadedProfile) => {
+            if (!isMounted) return;
+            if (!loadedProfile || loadedProfile.status !== 'active') {
+              await client.auth.signOut();
+              if (isMounted) {
+                setUser(null);
+                setProfile(null);
+                setLoading(false);
+              }
+              return;
             }
+            setUser(nextUser);
+            setProfile(loadedProfile);
+            setLoading(false);
           });
         });
 
@@ -169,6 +187,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return {
           error:
             'Tu cuenta aún no tiene un perfil asignado en LingoBridge. Contacta al administrador.',
+          profile: null,
+        };
+      }
+
+      if (loadedProfile.status !== 'active') {
+        await client.auth.signOut();
+        return {
+          error:
+            'Tu cuenta está inactiva o pendiente de aprobación. Contacta al administrador.',
           profile: null,
         };
       }

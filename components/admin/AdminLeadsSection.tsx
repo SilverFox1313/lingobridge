@@ -23,6 +23,7 @@ import {
   formatShortDate,
   getLeadStatusMeta,
   getLeadTypeLabel,
+  normalizeLeadStatus,
 } from '@/components/admin/adminTypes';
 import { LeadDetailDrawer } from '@/components/admin/LeadDetailDrawer';
 import { LeadConvertModal } from '@/components/admin/LeadConvertModal';
@@ -159,15 +160,11 @@ export function AdminLeadsSection() {
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
       if (typeFilter !== 'all' && lead.type !== typeFilter) return false;
-      if (statusFilter !== 'all') {
-        const rawStatus = String(lead.status);
-        if (statusFilter === 'new') {
-          if (rawStatus !== 'new' && rawStatus !== 'pending') return false;
-        } else if (statusFilter === 'approved') {
-          if (rawStatus !== 'approved' && rawStatus !== 'converted') return false;
-        } else if (rawStatus !== statusFilter) {
-          return false;
-        }
+      if (
+        statusFilter !== 'all' &&
+        normalizeLeadStatus(String(lead.status)) !== statusFilter
+      ) {
+        return false;
       }
       if (debouncedSearch) {
         const haystack = [
@@ -586,7 +583,7 @@ export function AdminLeadsSection() {
 
                         <td className="px-4 py-4 align-middle whitespace-nowrap">
                           <select
-                            value={lead.status}
+                            value={normalizeLeadStatus(String(lead.status))}
                             disabled={isUpdating}
                             aria-label={`Cambiar estado de ${lead.full_name}`}
                             onChange={(event) =>
@@ -702,7 +699,7 @@ export function AdminLeadsSection() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                     <select
-                      value={lead.status}
+                      value={normalizeLeadStatus(String(lead.status))}
                       disabled={isUpdating}
                       aria-label={`Cambiar estado de ${lead.full_name}`}
                       onChange={(event) =>

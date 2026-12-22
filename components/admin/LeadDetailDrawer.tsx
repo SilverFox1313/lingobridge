@@ -20,6 +20,7 @@ import {
   getLeadTypeLabel,
   getSafeExternalUrl,
   getWhatsAppHref,
+  normalizeLeadStatus,
 } from '@/components/admin/adminTypes';
 
 interface LeadDetailDrawerProps {
@@ -135,7 +136,7 @@ export function LeadDetailDrawer({
             </label>
             <select
               id="drawer-lead-status"
-              value={lead.status}
+              value={normalizeLeadStatus(String(lead.status))}
               disabled={updatingStatus}
               onChange={(event) =>
                 onStatusChange(lead.id, event.target.value as LeadStatus)
@@ -316,7 +317,7 @@ export function LeadDetailDrawer({
             className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#F45B35]"
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
-            {lead.status === 'approved'
+            {normalizeLeadStatus(String(lead.status)) === 'approved'
               ? 'Ver / actualizar perfil'
               : 'Convertir a perfil'}
           </button>

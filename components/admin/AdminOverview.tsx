@@ -113,7 +113,7 @@ export function AdminOverview({ adminName, onNavigate }: AdminOverviewProps) {
         client
           .from('leads')
           .select('id', { count: 'exact', head: true })
-          .in('status', ['new', 'pending']),
+          .eq('status', 'new'),
         client
           .from('profiles')
           .select('id', { count: 'exact', head: true })

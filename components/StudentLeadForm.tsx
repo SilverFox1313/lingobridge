@@ -9,7 +9,6 @@ import {
   Sparkle,
   X,
 } from 'lucide-react';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
   buildStudentWhatsAppUrl,
   isValidEmail,
@@ -171,22 +170,23 @@ export function StudentLeadFormContent({
       );
     }
 
-    if (!isSupabaseConfigured || !supabase) {
-      setSubmitted({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        englishLevel,
-        goal: goal.trim(),
-        selectedPlan,
-        savedToDatabase: false,
-      });
-      return;
-    }
-
     isSubmittingRef.current = true;
     setSubmitting(true);
     try {
+      const { isSupabaseConfigured, supabase } = await import('@/lib/supabase');
+
+      if (!isSupabaseConfigured || !supabase) {
+        setSubmitted({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          englishLevel,
+          goal: goal.trim(),
+          selectedPlan,
+          savedToDatabase: false,
+        });
+        return;
+      }
       const trimmedName = fullName.trim();
       const trimmedEmail = email.trim();
       const trimmedPhone = phone.trim();

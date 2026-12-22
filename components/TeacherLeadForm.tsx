@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { isValidEmail, isValidExternalVideoUrl } from '@/lib/validation';
 
 export function TeacherLeadForm() {
@@ -14,9 +13,13 @@ export function TeacherLeadForm() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<boolean>(false);
+  const isSubmittingRef = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmittingRef.current || submitting) {
+      return;
+    }
     setErrorMessage(null);
 
     if (fullName.trim().length < 2) {
@@ -45,15 +48,18 @@ export function TeacherLeadForm() {
       return;
     }
 
-    if (!isSupabaseConfigured || !supabase) {
-      setErrorMessage(
-        'La conexión con Supabase aún no está configurada en este entorno. Define NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY para recibir postulaciones.'
-      );
-      return;
-    }
-
+    isSubmittingRef.current = true;
     setSubmitting(true);
     try {
+      const { isSupabaseConfigured, supabase } = await import('@/lib/supabase');
+
+      if (!isSupabaseConfigured || !supabase) {
+        setErrorMessage(
+          'La conexión con Supabase aún no está configurada en este entorno. Define NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY para recibir postulaciones.'
+        );
+        return;
+      }
+
       const { error } = await supabase.from('leads').insert({
         type: 'teacher',
         full_name: fullName.trim(),
@@ -75,6 +81,7 @@ export function TeacherLeadForm() {
 
       setSubmitted(true);
     } finally {
+      isSubmittingRef.current = false;
       setSubmitting(false);
     }
   }

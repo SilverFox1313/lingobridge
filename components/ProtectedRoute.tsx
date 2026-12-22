@@ -13,12 +13,15 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, signOut } = useAuth();
   const router = useRouter();
 
   const rolesKey = allowedRoles.join(',');
   const isAuthorized = Boolean(
-    user && profile && allowedRoles.includes(profile.role)
+    user &&
+      profile &&
+      profile.status === 'active' &&
+      allowedRoles.includes(profile.role)
   );
 
   useEffect(() => {
@@ -29,11 +32,18 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
       return;
     }
 
+    if (profile.status !== 'active') {
+      void signOut().finally(() => {
+        router.replace('/login');
+      });
+      return;
+    }
+
     const allowed = rolesKey.split(',') as UserRole[];
     if (!allowed.includes(profile.role)) {
       router.replace(getDashboardPath(profile.role));
     }
-  }, [loading, user, profile, rolesKey, router]);
+  }, [loading, user, profile, rolesKey, router, signOut]);
 
   if (loading || !isAuthorized) {
     return (

@@ -35,7 +35,6 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ['lucide-react'],
   },
   output: 'standalone',
-  transpilePackages: ['motion'],
   webpack: (config, {dev, isServer}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.
     // Do not modify—file watching is disabled to prevent flickering during agent edits.
@@ -44,9 +43,12 @@ const nextConfig: NextConfig = {
         ignored: /.*/,
       };
     }
-    // Give proxied dev previews extra headroom when loading unminified chunks on cold start.
-    if (dev && !isServer && config.output) {
-      config.output.chunkLoadTimeout = 180000;
+    // Keep dev client chunks compact and give proxied previews extra timeout headroom.
+    if (dev && !isServer) {
+      config.devtool = 'eval';
+      if (config.output) {
+        config.output.chunkLoadTimeout = 180000;
+      }
     }
     return config;
   },
