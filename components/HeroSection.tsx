@@ -188,8 +188,8 @@ export function HeroSection({ onBookTrial }: HeroSectionProps) {
           {/* Center Foreground Column (z-10, airy wide measure) */}
           <div className="relative z-10 mx-auto w-full max-w-4xl xl:max-w-5xl text-center">
             {/* Top lime social proof pill */}
-            <div className="lb-hero-fade-up inline-flex items-center gap-2.5 rounded-full bg-[#C8F34A] pl-1.5 pr-4 py-1 text-xs font-semibold text-[#111111] shadow-[0_8px_20px_-10px_rgba(17,17,17,0.18)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-10px_rgba(17,17,17,0.24)]">
-              <span className="flex items-center -space-x-1.5" aria-hidden="true">
+            <div className="lb-hero-fade-up inline-flex max-w-full items-center gap-2 rounded-full bg-[#C8F34A] pl-1.5 pr-3.5 py-1 text-xs font-semibold text-[#111111] whitespace-nowrap shadow-[0_8px_20px_-10px_rgba(17,17,17,0.18)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-10px_rgba(17,17,17,0.24)] sm:gap-2.5 sm:pr-4">
+              <span className="flex shrink-0 items-center -space-x-1.5" aria-hidden="true">
                 {VERIFIED_TEACHER_AVATARS.map((teacher) => (
                   <span
                     key={teacher.name}
@@ -217,7 +217,10 @@ export function HeroSection({ onBookTrial }: HeroSectionProps) {
                   </span>
                 ))}
               </span>
-              <span>Clases privadas con profesores verificados</span>
+              <span className="sm:hidden">Profesores verificados</span>
+              <span className="hidden sm:inline">
+                Clases privadas con profesores verificados
+              </span>
             </div>
 
             {/* Hero H1 with mobile stars anchored cleanly to its left */}
