@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import Image from 'next/image';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -136,6 +137,7 @@ export function StudentLeadFormContent({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [invalidField, setInvalidField] = useState<FieldKey | null>(null);
   const [submitted, setSubmitted] = useState<SubmittedData | null>(null);
+  const [mobileStep, setMobileStep] = useState<1 | 2>(1);
 
   const fullNameRef = useRef<HTMLInputElement | null>(null);
   const emailRef = useRef<HTMLInputElement | null>(null);
@@ -179,14 +181,12 @@ export function StudentLeadFormContent({
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (isSubmittingRef.current || submitting) {
-      return;
-    }
-    setErrorMessage(null);
-    setInvalidField(null);
-
+  function validateStep1Fields():
+    | {
+        valid: true;
+        normalizedPhone: ReturnType<typeof normalizeAndFormatPhone>;
+      }
+    | { valid: false } {
     const selectedCountry =
       COUNTRY_DIAL_CODES.find((c) => c.iso === countryIso) ??
       COUNTRY_DIAL_CODES[0];
@@ -194,11 +194,10 @@ export function StudentLeadFormContent({
       selectedCountry.dialCode,
       phone
     );
-    const trimmedGoal = goal.trim();
 
     if (fullName.trim().length < 2) {
       focusInvalidField('fullName', fullNameRef, 'Ingresa tu nombre completo.');
-      return;
+      return { valid: false };
     }
     if (!isValidEmail(email)) {
       focusInvalidField(
@@ -206,7 +205,7 @@ export function StudentLeadFormContent({
         emailRef,
         'Ingresa un correo electrónico válido.'
       );
-      return;
+      return { valid: false };
     }
     if (!normalizedPhone.hasValidChars) {
       focusInvalidField(
@@ -214,7 +213,7 @@ export function StudentLeadFormContent({
         phoneRef,
         'Ingresa solo dígitos en tu número de WhatsApp.'
       );
-      return;
+      return { valid: false };
     }
     if (
       normalizedPhone.localDigits.length < 7 ||
@@ -226,8 +225,61 @@ export function StudentLeadFormContent({
         phoneRef,
         'Ingresa un número de WhatsApp válido (entre 7 y 15 dígitos en total).'
       );
+      return { valid: false };
+    }
+
+    return { valid: true, normalizedPhone };
+  }
+
+  function handleContinueToStep2() {
+    setErrorMessage(null);
+    setInvalidField(null);
+    const result = validateStep1Fields();
+    if (!result.valid) {
       return;
     }
+    setMobileStep(2);
+  }
+
+  function handleBackToStep1() {
+    setErrorMessage(null);
+    setInvalidField(null);
+    setMobileStep(1);
+  }
+
+  function handleClose() {
+    setMobileStep(1);
+    onClose?.();
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSubmittingRef.current || submitting) {
+      return;
+    }
+
+    if (
+      mobileStep === 1 &&
+      typeof window !== 'undefined' &&
+      window.innerWidth < 640
+    ) {
+      handleContinueToStep2();
+      return;
+    }
+
+    setErrorMessage(null);
+    setInvalidField(null);
+
+    const step1Result = validateStep1Fields();
+    if (!step1Result.valid) {
+      if (typeof window !== 'undefined' && window.innerWidth < 640) {
+        setMobileStep(1);
+      }
+      return;
+    }
+
+    const { normalizedPhone } = step1Result;
+    const trimmedGoal = goal.trim();
     if (!englishLevel.trim()) {
       focusInvalidField(
         'englishLevel',
@@ -282,6 +334,7 @@ export function StudentLeadFormContent({
       const trimmedPhone = normalizedPhone.formatted;
 
       if (!isSupabaseConfigured || !supabase) {
+        setMobileStep(1);
         setSubmitted({
           fullName: trimmedName,
           email: trimmedEmail,
@@ -351,6 +404,7 @@ export function StudentLeadFormContent({
       }
 
       // Confirm registration immediately; Telegram notification never blocks or overrides success
+      setMobileStep(1);
       setSubmitted({
         fullName: trimmedName,
         email: trimmedEmail,
@@ -461,6 +515,7 @@ export function StudentLeadFormContent({
 
   function handleReset() {
     setSubmitted(null);
+    setMobileStep(1);
     setFullName('');
     setEmail('');
     setCountryIso(DEFAULT_COUNTRY_ISO);
@@ -534,7 +589,7 @@ export function StudentLeadFormContent({
             {onClose && (
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 aria-label="Cerrar formulario"
                 className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EDE5D5] text-[#111111] transition-colors hover:bg-[#FDEFE4] hover:text-[#F45B35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35]"
               >
@@ -659,7 +714,7 @@ export function StudentLeadFormContent({
             {onClose && (
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 aria-label="Cerrar formulario"
                 className="self-end inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#EDE5D5] text-[#111111] transition-colors hover:bg-[#FDEFE4] hover:text-[#F45B35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35]"
               >
@@ -788,14 +843,37 @@ export function StudentLeadFormContent({
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-3 sm:space-y-3.5">
-              {/* Form Heading */}
+              {/* Form Heading + subtle mobile-only progress indicator */}
               <div>
-                <h2
-                  id={headingId}
-                  className="font-display text-xl font-bold tracking-tight text-[#111111] sm:text-2xl"
-                >
-                  Quiero aprender <span className="text-[#F45B35]">inglés</span>
-                </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2
+                    id={headingId}
+                    className="font-display text-xl font-bold tracking-tight text-[#111111] sm:text-2xl"
+                  >
+                    Quiero aprender{' '}
+                    <span className="text-[#F45B35]">inglés</span>
+                  </h2>
+                  <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+                    <span className="text-[11px] font-semibold text-[#5B616E] tabular-nums">
+                      Paso {mobileStep} de 2
+                    </span>
+                    <div
+                      aria-hidden="true"
+                      className="flex items-center gap-1"
+                    >
+                      <span
+                        className={`h-1.5 w-4 rounded-full transition-colors ${
+                          mobileStep === 1 ? 'bg-[#F45B35]' : 'bg-[#d4f542]'
+                        }`}
+                      />
+                      <span
+                        className={`h-1.5 w-4 rounded-full transition-colors ${
+                          mobileStep === 2 ? 'bg-[#F45B35]' : 'bg-slate-200'
+                        }`}
+                      />
+                    </div>
+                  </div>
+                </div>
                 <p className="mt-0.5 text-xs leading-snug text-[#5B616E]">
                   Completa tu boleto para coordinar tu clase de prueba gratis
                   hoy mismo.
@@ -835,8 +913,14 @@ export function StudentLeadFormContent({
                 </div>
               )}
 
-              {/* Name & Email (single stack in mobile, 2 cols on desktop card if wide enough) */}
-              <div className="grid grid-cols-1 gap-3 sm:gap-3.5">
+              {/* Mobile Step 1 fields (always visible on sm+) */}
+              <div
+                className={`space-y-3 sm:space-y-3.5 ${
+                  mobileStep === 1 ? 'block' : 'hidden sm:block'
+                }`}
+              >
+                {/* Name & Email */}
+                <div className="grid grid-cols-1 gap-3 sm:gap-3.5">
                 <div>
                   <label
                     htmlFor={nameId}
@@ -1007,8 +1091,15 @@ export function StudentLeadFormContent({
                   </div>
                 </div>
               </div>
+              </div>
 
-              {/* Unified Segmented Level Control (matching reference) */}
+              {/* Mobile Step 2 fields (always visible on sm+) */}
+              <div
+                className={`space-y-3 sm:space-y-3.5 ${
+                  mobileStep === 2 ? 'block' : 'hidden sm:block'
+                }`}
+              >
+                {/* Unified Segmented Level Control (matching reference) */}
               <div>
                 <span
                   id={levelLabelId}
@@ -1113,29 +1204,63 @@ export function StudentLeadFormContent({
                   </span>
                 </div>
               </div>
+              </div>
 
-              {/* Full-width Coral CTA + Trust micro-line */}
-              <div className="pt-0.5">
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#F45B35] px-6 text-sm font-semibold text-white shadow-[0_12px_24px_-10px_rgba(244,91,53,0.55)] transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-[#DF4924] hover:-translate-y-0.5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 sm:h-12"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2
-                        className="h-4 w-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                      <span>Confirmando reserva...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Confirmar y reservar clase</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </>
-                  )}
-                </button>
+              {/* Mobile Step 1 action (hidden on sm+) */}
+              {mobileStep === 1 && (
+                <div className="pt-0.5 sm:hidden">
+                  <button
+                    type="button"
+                    onClick={handleContinueToStep2}
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#F45B35] px-6 text-sm font-semibold text-white shadow-[0_12px_24px_-10px_rgba(244,91,53,0.55)] transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-[#DF4924] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2"
+                  >
+                    <span>Continuar</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              {/* Final Coral CTA (+ Back button on mobile Step 2) + Trust micro-line (always visible on sm+) */}
+              <div
+                className={`pt-0.5 ${
+                  mobileStep === 2 ? 'block' : 'hidden sm:block'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleBackToStep1}
+                    disabled={submitting}
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-[#5B616E] transition-colors hover:bg-[#F6F7F8] hover:text-[#111111] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2 sm:hidden min-[390px]:px-3"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Atrás</span>
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#F45B35] px-3 text-[12.5px] font-semibold text-white shadow-[0_12px_24px_-10px_rgba(244,91,53,0.55)] transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-[#DF4924] hover:-translate-y-0.5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 whitespace-nowrap min-[390px]:px-3.5 min-[390px]:text-[13px] sm:h-12 sm:px-6 sm:text-sm sm:gap-2"
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2
+                          className="h-4 w-4 shrink-0 animate-spin"
+                          aria-hidden="true"
+                        />
+                        <span>Confirmando reserva...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Confirmar y reservar clase</span>
+                        <ArrowRight
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                      </>
+                    )}
+                  </button>
+                </div>
 
                 <p className="mt-2.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[10.5px] font-medium text-[#5B616E] sm:text-[11.5px]">
                   <span className="inline-flex items-center gap-1 whitespace-nowrap">
