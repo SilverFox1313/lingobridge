@@ -41,9 +41,9 @@ export function HowItWorksSection() {
               <span className="inline-flex items-center rounded-full bg-[#FDEFE4] px-4 py-1.5 text-xs font-semibold text-[#F45B35]">
                 ¿Por qué elegirnos?
               </span>
-              <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111] md:text-5xl text-balance">
-                Por qué elegir{' '}
-                <span className="text-[#F45B35]">LingoBridge</span>
+              <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#111111] md:text-5xl whitespace-nowrap">
+                Habla con{' '}
+                <span className="text-[#F45B35]">fluidez</span>
               </h2>
               <p className="mt-4 max-w-xl text-base leading-relaxed text-[#5B616E]">
                 Tres pasos simples para empezar tus clases particulares de inglés
