@@ -217,9 +217,9 @@ export function HeroSection({ onBookTrial }: HeroSectionProps) {
                   </span>
                 ))}
               </span>
-              <span className="sm:hidden">Profesores verificados</span>
+              <span className="sm:hidden">Profesores profesionales certificados</span>
               <span className="hidden sm:inline">
-                Clases privadas con profesores verificados
+                Clases privadas con profesores certificados
               </span>
             </div>
 
