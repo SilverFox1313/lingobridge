@@ -38,8 +38,8 @@ export function Navbar() {
       }`}
     >
       <div className="relative mx-auto flex h-full max-w-6xl items-center justify-between gap-8 px-6">
-        {/* Zone 1: Brand wordmark with outline sparkle icon (visible on mobile & desktop) */}
-        <LingoBridgeLogo />
+        {/* Zone 1: Brand logo (visible on mobile & desktop) */}
+        <LingoBridgeLogo priority />
 
         {/* Zone 2: Mathematically centered desktop navigation links */}
         <nav

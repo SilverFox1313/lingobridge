@@ -1,33 +1,37 @@
 import Link from 'next/link';
-import { Sparkle } from 'lucide-react';
+import Image from 'next/image';
 
 interface LingoBridgeLogoProps {
   href?: string;
   size?: 'sm' | 'md';
+  priority?: boolean;
   className?: string;
 }
 
 export function LingoBridgeLogo({
   href = '/',
   size = 'md',
+  priority = false,
   className = '',
 }: LingoBridgeLogoProps) {
-  const iconSizeClass = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
-  const textSizeClass = size === 'sm' ? 'text-base' : 'text-lg';
+  const heightClass =
+    size === 'sm' ? 'h-[22px] sm:h-6' : 'h-6 sm:h-[26px] md:h-7';
 
   return (
     <Link
       href={href}
-      className={`inline-flex items-center gap-2 font-display ${textSizeClass} font-bold tracking-tight text-[#111111] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 rounded-full ${className}`}
+      aria-label="LingoBridge - Ir al inicio"
+      className={`inline-flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 ${className}`}
     >
-      <Sparkle
-        className={`${iconSizeClass} text-[#111111]`}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.75}
-        aria-hidden="true"
+      <Image
+        src="/logo.png"
+        alt="LingoBridge"
+        width={1397}
+        height={214}
+        priority={priority}
+        referrerPolicy="no-referrer"
+        className={`w-auto object-contain ${heightClass}`}
       />
-      <span>LingoBridge</span>
     </Link>
   );
 }

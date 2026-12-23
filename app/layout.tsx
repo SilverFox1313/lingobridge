@@ -21,6 +21,14 @@ export const metadata: Metadata = {
   title: 'LingoBridge — Clases de inglés online 1 a 1 por suscripción mensual',
   description:
     'Plataforma web que conecta estudiantes con profesores de inglés freelance mediante clases online 1 a 1 por suscripción mensual.',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon.png', type: 'image/png', sizes: '512x512' },
+    ],
+    shortcut: '/favicon.ico',
+    apple: [{ url: '/apple-icon.png', type: 'image/png', sizes: '180x180' }],
+  },
   openGraph: {
     title: 'LingoBridge — Clases de inglés online 1 a 1 por suscripción mensual',
     description:
