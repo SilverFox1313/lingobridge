@@ -58,6 +58,36 @@
   box-shadow: 0 16px 38px -12px rgba(17, 17, 17, 0.14), 0 2px 8px -2px rgba(17, 17, 17, 0.06);
 }
 
+.bp-notch-top {
+  -webkit-mask-image:
+    radial-gradient(circle 8px at 0 100%, transparent 7.5px, #000 8px),
+    radial-gradient(circle 8px at 100% 100%, transparent 7.5px, #000 8px);
+  -webkit-mask-position: left bottom, right bottom;
+  -webkit-mask-size: 51% 100%, 51% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-image:
+    radial-gradient(circle 8px at 0 100%, transparent 7.5px, #000 8px),
+    radial-gradient(circle 8px at 100% 100%, transparent 7.5px, #000 8px);
+  mask-position: left bottom, right bottom;
+  mask-size: 51% 100%, 51% 100%;
+  mask-repeat: no-repeat;
+}
+
+.bp-notch-bottom {
+  -webkit-mask-image:
+    radial-gradient(circle 8px at 0 0, transparent 7.5px, #000 8px),
+    radial-gradient(circle 8px at 100% 0, transparent 7.5px, #000 8px);
+  -webkit-mask-position: left top, right top;
+  -webkit-mask-size: 51% 100%, 51% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-image:
+    radial-gradient(circle 8px at 0 0, transparent 7.5px, #000 8px),
+    radial-gradient(circle 8px at 100% 0, transparent 7.5px, #000 8px);
+  mask-position: left top, right top;
+  mask-size: 51% 100%, 51% 100%;
+  mask-repeat: no-repeat;
+}
+
 @keyframes lb-fade-up {
   from {
     opacity: 0;
