@@ -3,175 +3,117 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_PRICING,
-  getInstantPricingForCurrency,
+  getSyncPricingForCurrency,
   isSupportedCurrencyCode,
-  readCurrencyOverride,
-  resolveLocalPricing,
-  resolvePricingForCurrency,
-  writeCurrencyOverride,
+  readPreferredCurrency,
+  resolveAutoPricing,
+  resolveRateForCurrency,
+  writePreferredCurrency,
+  type CurrencyChoice,
   type CurrencyCode,
   type ResolvedLocalPricing,
 } from '@/lib/pricing';
 
-export type CurrencyOverrideOption = CurrencyCode | 'AUTO';
+export type CurrencyOverrideOption = CurrencyChoice;
 
 export interface UseLocalPricingResult {
   pricing: ResolvedLocalPricing;
-  overrideCurrency: CurrencyOverrideOption;
-  setCurrencyOverride: (next: CurrencyOverrideOption) => void;
+  currencyChoice: CurrencyChoice;
+  setCurrencyChoice: (next: CurrencyChoice) => void;
 }
 
-function isSamePricing(
-  prev: ResolvedLocalPricing,
-  next: ResolvedLocalPricing
-): boolean {
-  return (
-    prev.currency === next.currency &&
-    prev.rate === next.rate &&
-    prev.countryCode === next.countryCode &&
-    prev.source === next.source &&
-    prev.rateSource === next.rateSource &&
-    prev.isEstimatedRate === next.isEstimatedRate
-  );
-}
-
-/**
- * Resolves the visitor's local currency exclusively on the client after hydration.
- * Starts with USD so SSR and initial client markup always match without hydration errors.
- * Manual user selections are saved in localStorage ('preferredCurrency'), applied
- * synchronously with 0ms feedback, and protected against stale async geo-IP overwrites.
- */
 export function useLocalPricing(): UseLocalPricingResult {
   const [pricing, setPricing] = useState<ResolvedLocalPricing>(DEFAULT_PRICING);
-  const [overrideCurrency, setOverrideCurrencyState] =
-    useState<CurrencyOverrideOption>('AUTO');
+  const [currencyChoice, setCurrencyChoiceState] =
+    useState<CurrencyChoice>('AUTO');
 
-  const requestSeqRef = useRef(0);
-  const manualOverrideRef = useRef<CurrencyOverrideOption>('AUTO');
+  const activeChoiceRef = useRef<CurrencyChoice>('AUTO');
+  const seqRef = useRef(0);
 
   useEffect(() => {
-    let active = true;
-    const seq = ++requestSeqRef.current;
+    let mounted = true;
+    const seq = ++seqRef.current;
 
-    const savedOverride = readCurrencyOverride();
-    if (savedOverride) {
-      manualOverrideRef.current = savedOverride;
-      const instant = getInstantPricingForCurrency(savedOverride, 'manual');
+    const saved = readPreferredCurrency();
+    if (saved) {
+      activeChoiceRef.current = saved;
+      const syncPricing = getSyncPricingForCurrency(saved, 'manual');
 
-      // Defer synchronous state sync to next animation frame to satisfy React 19 effect rules
       const rafId = window.requestAnimationFrame(() => {
-        if (!active || requestSeqRef.current !== seq) return;
-        setOverrideCurrencyState(savedOverride);
-        setPricing((prev) => (isSamePricing(prev, instant) ? prev : instant));
+        if (!mounted || seqRef.current !== seq) return;
+        setCurrencyChoiceState(saved);
+        setPricing(syncPricing);
       });
 
-      void resolvePricingForCurrency(savedOverride, instant.countryCode, 'manual', true)
-        .then((resolved) => {
-          if (
-            !active ||
-            requestSeqRef.current !== seq ||
-            manualOverrideRef.current !== savedOverride
-          ) {
-            return;
-          }
-          setPricing((prev) => (isSamePricing(prev, resolved) ? prev : resolved));
-        })
-        .catch(() => {
-          // Keep instant manual selection (cached or static fallback rate) — never revert to USD.
-        });
+      void resolveRateForCurrency(saved, 'manual').then((resolved) => {
+        if (
+          !mounted ||
+          seqRef.current !== seq ||
+          activeChoiceRef.current !== saved
+        ) {
+          return;
+        }
+        setPricing(resolved);
+      });
 
       return () => {
-        active = false;
+        mounted = false;
         window.cancelAnimationFrame(rafId);
       };
     }
 
-    manualOverrideRef.current = 'AUTO';
-    void resolveLocalPricing()
-      .then((resolved) => {
-        // Never overwrite if component unmounted, a newer request started, or the user picked a currency manually.
-        if (
-          !active ||
-          requestSeqRef.current !== seq ||
-          manualOverrideRef.current !== 'AUTO' ||
-          readCurrencyOverride() !== null
-        ) {
-          return;
-        }
-        setPricing((prev) => (isSamePricing(prev, resolved) ? prev : resolved));
-      })
-      .catch(() => {
-        // Keep USD fallback on any unexpected failure in AUTO mode.
-      });
+    activeChoiceRef.current = 'AUTO';
+    void resolveAutoPricing().then((resolved) => {
+      if (
+        !mounted ||
+        seqRef.current !== seq ||
+        activeChoiceRef.current !== 'AUTO' ||
+        readPreferredCurrency() !== null
+      ) {
+        return;
+      }
+      setPricing(resolved);
+    });
 
     return () => {
-      active = false;
+      mounted = false;
     };
   }, []);
 
-  const setCurrencyOverride = useCallback((next: CurrencyOverrideOption) => {
-    const normalizedNext =
+  const setCurrencyChoice = useCallback((next: CurrencyChoice) => {
+    const normalized =
       typeof next === 'string' ? next.trim().toUpperCase() : '';
-    if (
-      normalizedNext !== 'AUTO' &&
-      !isSupportedCurrencyCode(normalizedNext)
-    ) {
+    if (normalized !== 'AUTO' && !isSupportedCurrencyCode(normalized)) {
       return;
     }
 
-    const seq = ++requestSeqRef.current;
+    const choice = normalized as CurrencyChoice;
+    const seq = ++seqRef.current;
+    activeChoiceRef.current = choice;
+    writePreferredCurrency(choice);
+    setCurrencyChoiceState(choice);
 
-    if (normalizedNext === 'AUTO') {
-      manualOverrideRef.current = 'AUTO';
-      writeCurrencyOverride('AUTO');
-      setOverrideCurrencyState('AUTO');
-
-      void resolveLocalPricing()
-        .then((resolved) => {
-          if (
-            requestSeqRef.current !== seq ||
-            manualOverrideRef.current !== 'AUTO'
-          ) {
-            return;
-          }
-          setPricing((prev) => (isSamePricing(prev, resolved) ? prev : resolved));
-        })
-        .catch(() => {
-          if (requestSeqRef.current !== seq) return;
-          setPricing(DEFAULT_PRICING);
-        });
-      return;
-    }
-
-    const targetCurrency = normalizedNext as CurrencyCode;
-    manualOverrideRef.current = targetCurrency;
-    writeCurrencyOverride(targetCurrency);
-    setOverrideCurrencyState(targetCurrency);
-
-    // Apply immediately (0ms) using cache or static fallback rate so cards, USD references, and modal switch instantaneously.
-    const instant = getInstantPricingForCurrency(targetCurrency, 'manual');
-    setPricing((prev) => (isSamePricing(prev, instant) ? prev : instant));
-
-    // Upgrade to live FX rate in background if available, without ever reverting a manual choice to USD.
-    void resolvePricingForCurrency(
-      targetCurrency,
-      instant.countryCode,
-      'manual',
-      true
-    )
-      .then((resolved) => {
-        if (
-          requestSeqRef.current !== seq ||
-          manualOverrideRef.current !== targetCurrency
-        ) {
+    if (choice === 'AUTO') {
+      void resolveAutoPricing().then((resolved) => {
+        if (seqRef.current !== seq || activeChoiceRef.current !== 'AUTO') {
           return;
         }
-        setPricing((prev) => (isSamePricing(prev, resolved) ? prev : resolved));
-      })
-      .catch(() => {
-        // Keep instant manual currency active.
+        setPricing(resolved);
       });
+      return;
+    }
+
+    const currency = choice as CurrencyCode;
+    const syncPricing = getSyncPricingForCurrency(currency, 'manual');
+    setPricing(syncPricing);
+
+    void resolveRateForCurrency(currency, 'manual').then((resolved) => {
+      if (seqRef.current !== seq || activeChoiceRef.current !== currency) {
+        return;
+      }
+      setPricing(resolved);
+    });
   }, []);
 
-  return { pricing, overrideCurrency, setCurrencyOverride };
+  return { pricing, currencyChoice, setCurrencyChoice };
 }

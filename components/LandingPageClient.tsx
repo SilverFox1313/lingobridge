@@ -18,7 +18,7 @@ import { useLocalPricing } from '@/hooks/useLocalPricing';
 export function LandingPageClient() {
   const [selectedPlan, setSelectedPlan] = useState<string>('');
   const [trialModalOpen, setTrialModalOpen] = useState(false);
-  const { pricing, overrideCurrency, setCurrencyOverride } = useLocalPricing();
+  const { pricing, currencyChoice, setCurrencyChoice } = useLocalPricing();
 
   function openTrialFlow() {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -47,8 +47,8 @@ export function LandingPageClient() {
         <PlansSection
           onSelectPlan={handleSelectPlan}
           pricing={pricing}
-          overrideCurrency={overrideCurrency}
-          onCurrencyChange={setCurrencyOverride}
+          currencyChoice={currencyChoice}
+          onCurrencyChange={setCurrencyChoice}
         />
         <StudentLeadForm
           selectedPlan={selectedPlan}

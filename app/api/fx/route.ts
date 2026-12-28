@@ -1,130 +1,103 @@
 import { NextResponse } from 'next/server';
-import { CURRENCY_CONFIG, isValidExchangeRate, type CurrencyCode } from '@/lib/pricing';
+import {
+  SUPPORTED_CURRENCIES,
+  isValidExchangeRate,
+  type CurrencyCode,
+} from '@/lib/pricing';
 
 const FX_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 const FX_TIMEOUT_MS = 2500;
 
-interface ServerFxCache {
-  rates: Partial<Record<CurrencyCode, number>>;
-  sourceApi: string;
+let cachedFx: {
+  rates: Record<CurrencyCode, number>;
+  source: string;
   timestamp: number;
-}
-
-let serverFxCache: ServerFxCache | null = null;
+} | null = null;
 
 export const dynamic = 'force-dynamic';
 
-function sanitizeRates(
-  rawRates: Record<string, unknown>,
-  lowercaseKeys = false
-): Partial<Record<CurrencyCode, number>> | null {
-  const sanitized: Partial<Record<CurrencyCode, number>> = {};
-  for (const code of Object.keys(CURRENCY_CONFIG) as CurrencyCode[]) {
-    const key = lowercaseKeys ? code.toLowerCase() : code;
-    const val = rawRates[key];
-    if (isValidExchangeRate(val)) {
-      sanitized[code] = val;
-    }
+function extractSupportedRates(
+  raw: Record<string, unknown>
+): Record<CurrencyCode, number> | null {
+  const dop = raw.DOP;
+  const gbp = raw.GBP;
+  const eur = raw.EUR;
+
+  if (
+    !isValidExchangeRate(dop) ||
+    !isValidExchangeRate(gbp) ||
+    !isValidExchangeRate(eur)
+  ) {
+    return null;
   }
-  return Object.keys(sanitized).length > 0 ? sanitized : null;
+
+  return {
+    USD: 1,
+    DOP: dop,
+    GBP: gbp,
+    EUR: eur,
+  };
 }
 
-async function fetchJsonWithTimeout(
-  url: string,
-  timeoutMs: number
-): Promise<Record<string, unknown> | null> {
+export async function GET() {
+  const now = Date.now();
+  if (cachedFx && now - cachedFx.timestamp <= FX_CACHE_TTL_MS) {
+    return NextResponse.json(
+      { rates: cachedFx.rates, source: cachedFx.source, cached: true },
+      { status: 200, headers: { 'Cache-Control': 'public, s-maxage=3600' } }
+    );
+  }
+
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), FX_TIMEOUT_MS);
+
   try {
-    const res = await fetch(url, {
+    const res = await fetch('https://open.er-api.com/v6/latest/USD', {
       method: 'GET',
       signal: controller.signal,
       headers: { Accept: 'application/json' },
       cache: 'no-store',
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as Record<string, unknown> | null;
-    return data && typeof data === 'object' ? data : null;
+
+    if (res.ok) {
+      const data = (await res.json()) as {
+        result?: unknown;
+        rates?: Record<string, unknown>;
+      } | null;
+
+      if (data?.result === 'success' && data.rates) {
+        const rates = extractSupportedRates(data.rates);
+        if (rates) {
+          cachedFx = { rates, source: 'open.er-api.com', timestamp: now };
+          return NextResponse.json(
+            { rates, source: 'open.er-api.com', cached: false },
+            { status: 200, headers: { 'Cache-Control': 'public, s-maxage=3600' } }
+          );
+        }
+      }
+    }
   } catch {
-    return null;
+    // Fall through to stale cache or fallback rates
   } finally {
-    clearTimeout(timeoutId);
+    clearTimeout(timer);
   }
-}
 
-export async function GET() {
-  const now = Date.now();
-  if (serverFxCache && now - serverFxCache.timestamp <= FX_CACHE_TTL_MS) {
+  if (cachedFx) {
     return NextResponse.json(
-      {
-        rates: serverFxCache.rates,
-        source: serverFxCache.sourceApi,
-        cached: true,
-        stale: false,
-      },
-      {
-        status: 200,
-        headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' },
-      }
+      { rates: cachedFx.rates, source: cachedFx.source, cached: true },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 
-  // Primary live FX API
-  const erApi = await fetchJsonWithTimeout(
-    'https://open.er-api.com/v6/latest/USD',
-    FX_TIMEOUT_MS
-  );
-  if (erApi && erApi.result === 'success' && erApi.rates && typeof erApi.rates === 'object') {
-    const sanitized = sanitizeRates(erApi.rates as Record<string, unknown>, false);
-    if (sanitized) {
-      serverFxCache = { rates: sanitized, sourceApi: 'open.er-api.com', timestamp: now };
-      return NextResponse.json(
-        { rates: sanitized, source: 'open.er-api.com', cached: false, stale: false },
-        {
-          status: 200,
-          headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' },
-        }
-      );
-    }
-  }
-
-  // Secondary live FX API
-  const currencyApi = await fetchJsonWithTimeout(
-    'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
-    FX_TIMEOUT_MS
-  );
-  if (currencyApi && currencyApi.usd && typeof currencyApi.usd === 'object') {
-    const sanitized = sanitizeRates(currencyApi.usd as Record<string, unknown>, true);
-    if (sanitized) {
-      serverFxCache = { rates: sanitized, sourceApi: 'currency-api', timestamp: now };
-      return NextResponse.json(
-        { rates: sanitized, source: 'currency-api', cached: false, stale: false },
-        {
-          status: 200,
-          headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' },
-        }
-      );
-    }
-  }
-
-  // Stale server cache fallback before failing
-  if (serverFxCache) {
-    return NextResponse.json(
-      {
-        rates: serverFxCache.rates,
-        source: serverFxCache.sourceApi,
-        cached: true,
-        stale: true,
-      },
-      {
-        status: 200,
-        headers: { 'Cache-Control': 'no-store, max-age=0' },
-      }
-    );
-  }
+  const fallbackRates: Record<CurrencyCode, number> = {
+    USD: SUPPORTED_CURRENCIES.USD.fallbackRate,
+    DOP: SUPPORTED_CURRENCIES.DOP.fallbackRate,
+    GBP: SUPPORTED_CURRENCIES.GBP.fallbackRate,
+    EUR: SUPPORTED_CURRENCIES.EUR.fallbackRate,
+  };
 
   return NextResponse.json(
-    { rates: null, source: null, cached: false, stale: false },
-    { status: 503, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    { rates: fallbackRates, source: 'fallback', cached: false },
+    { status: 200, headers: { 'Cache-Control': 'no-store' } }
   );
 }
