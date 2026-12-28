@@ -260,11 +260,15 @@ const TIMEZONE_TO_COUNTRY: Record<string, string> = {
   'America/Chihuahua': 'MX',
   'America/Hermosillo': 'MX',
   'America/Mazatlan': 'MX',
+  'America/Ciudad_Juarez': 'MX',
+  'America/Matamoros': 'MX',
+  'America/Ojinaga': 'MX',
   'America/Bogota': 'CO',
   'America/Santiago': 'CL',
   'America/Punta_Arenas': 'CL',
   'Pacific/Easter': 'CL',
   'America/Lima': 'PE',
+  'America/Buenos_Aires': 'AR',
   'America/Sao_Paulo': 'BR',
   'America/Rio_Branco': 'BR',
   'America/Manaus': 'BR',
@@ -290,7 +294,13 @@ const TIMEZONE_TO_COUNTRY: Record<string, string> = {
   'America/Los_Angeles': 'US',
   'America/Phoenix': 'US',
   'America/Anchorage': 'US',
+  'America/Detroit': 'US',
+  'America/Indianapolis': 'US',
   'Pacific/Honolulu': 'US',
+  'US/Eastern': 'US',
+  'US/Central': 'US',
+  'US/Mountain': 'US',
+  'US/Pacific': 'US',
   'America/Toronto': 'CA',
   'America/Vancouver': 'CA',
   'America/Montreal': 'CA',
@@ -325,28 +335,57 @@ const TIMEZONE_TO_COUNTRY: Record<string, string> = {
   'Europe/Malta': 'MT',
   'Europe/Zagreb': 'HR',
   'Europe/London': 'GB',
+  'Europe/Belfast': 'GB',
+  'GB': 'GB',
   'Europe/Zurich': 'CH',
   'Europe/Oslo': 'NO',
   'Europe/Stockholm': 'SE',
   'Europe/Warsaw': 'PL',
 };
 
-const IP_GEO_TIMEOUT_MS = 2000;
-const EXCHANGE_RATE_TIMEOUT_MS = 2000;
-const FX_RATES_CACHE_KEY = 'lb_fx_rates_v2';
-const COUNTRY_CACHE_KEY = 'lb_country_v2';
+const HEADER_GEO_TIMEOUT_MS = 1500;
+const IP_GEO_TIMEOUT_MS = 3000;
+const TERTIARY_IP_GEO_TIMEOUT_MS = 2000;
+const EXCHANGE_RATE_TIMEOUT_MS = 3000;
+
+export const PRICING_CACHE_SCHEMA_VERSION = 3;
+const FX_RATES_CACHE_KEY = 'lb_fx_rates_v3';
+const COUNTRY_CACHE_KEY = 'lb_country_v3';
 export const CURRENCY_OVERRIDE_KEY = 'lb_currency_override_v1';
+export const PRICING_DEBUG_KEY = 'lb_pricing_debug';
+
+const LEGACY_CACHE_KEYS = [
+  'lb_fx_rates',
+  'lb_fx_rates_v1',
+  'lb_fx_rates_v2',
+  'lb_country',
+  'lb_country_v1',
+  'lb_country_v2',
+  'lb_local_pricing',
+  'lingobridge_pricing',
+] as const;
+
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const LOW_CONFIDENCE_COUNTRY_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_SANE_FX_RATE = 1_000_000;
 
 export type PricingDetectionSource =
   | 'default'
   | 'manual'
+  | 'header'
   | 'ip'
+  | 'ip-primary'
+  | 'ip-secondary'
+  | 'ip-tertiary'
   | 'timezone'
   | 'language';
 
-export type ExchangeRateSource = 'default' | 'live' | 'cache' | 'fallback';
+export type ExchangeRateSource =
+  | 'default'
+  | 'live'
+  | 'cache'
+  | 'stale-cache'
+  | 'fallback';
 
 export interface ResolvedLocalPricing {
   countryCode: string | null;
@@ -354,6 +393,7 @@ export interface ResolvedLocalPricing {
   rate: number;
   source: PricingDetectionSource;
   rateSource: ExchangeRateSource;
+  isEstimatedRate?: boolean;
 }
 
 export const DEFAULT_PRICING: ResolvedLocalPricing = {
@@ -362,6 +402,7 @@ export const DEFAULT_PRICING: ResolvedLocalPricing = {
   rate: 1,
   source: 'default',
   rateSource: 'default',
+  isEstimatedRate: false,
 };
 
 export interface PriceQuote {
@@ -537,6 +578,10 @@ export function formatPlanPrice(
 
   const formattedLocal = formatWithIntlSafe(localAmount, currency);
 
+  const isStaleOrFallback =
+    isConverted &&
+    (pricing.rateSource === 'stale-cache' || pricing.rateSource === 'fallback');
+
   return {
     currency,
     symbol: config.symbol,
@@ -550,7 +595,9 @@ export function formatPlanPrice(
     isConverted,
     usdReference: isConverted ? `≈ ${formattedUsd} USD / mes` : null,
     disclaimer: isConverted
-      ? 'Tipo de cambio referencial · Cobro procesado en USD'
+      ? isStaleOrFallback
+        ? 'Tipo de cambio estimado (caché/referencia) · Cobro procesado en USD'
+        : 'Tipo de cambio referencial · Cobro procesado en USD'
       : null,
     rateSource: isConverted ? pricing.rateSource : 'default',
   };
@@ -639,14 +686,61 @@ async function fetchWithTimeout(
   }
 }
 
+const INVALID_COUNTRY_CODES = new Set(['XX', 'ZZ', 'T1', 'A1', 'A2', 'O1']);
+
+function normalizeCountryCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const code = raw.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code) || INVALID_COUNTRY_CODES.has(code)) {
+    return null;
+  }
+  return code;
+}
+
+export function isPricingDebugEnabled(): boolean {
+  try {
+    if (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production') {
+      return true;
+    }
+    if (typeof window !== 'undefined') {
+      if (window.localStorage?.getItem(PRICING_DEBUG_KEY) === '1') {
+        return true;
+      }
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('debugPricing') === '1') {
+        return true;
+      }
+    }
+  } catch {
+    // Ignore restricted environment access.
+  }
+  return false;
+}
+
+function logPricingDebug(
+  debug: boolean,
+  stage: string,
+  detail: Record<string, unknown>
+): void {
+  if (!debug) return;
+  try {
+    console.info(`[LingoBridge Pricing] ${stage}`, detail);
+  } catch {
+    // Ignore console failures.
+  }
+}
+
 interface CachedRatesEntry {
+  schemaVersion: number;
   rates: Partial<Record<CurrencyCode, number>>;
+  sourceApi?: string;
   timestamp: number;
 }
 
 interface CachedCountryEntry {
+  schemaVersion: number;
   countryCode: string;
-  source: 'ip' | 'timezone' | 'language';
+  source: Exclude<PricingDetectionSource, 'default' | 'manual'>;
   timestamp: number;
 }
 
@@ -674,53 +768,184 @@ function writeLocalStorage(key: string, value: unknown): void {
   }
 }
 
-function readCachedRates(): Partial<Record<CurrencyCode, number>> | null {
-  const entry = readLocalStorage<CachedRatesEntry>(FX_RATES_CACHE_KEY);
-  if (!entry || typeof entry.timestamp !== 'number' || !entry.rates) {
-    return null;
+function removeLocalStorage(key: string): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return;
+    }
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors.
   }
-  if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
-    return null;
-  }
-  return entry.rates;
 }
 
-function writeCachedRates(rates: Partial<Record<CurrencyCode, number>>): void {
+/**
+ * Cleans up legacy or schema-mismatched pricing cache entries so stale formats never lock users into USD.
+ */
+export function purgeLegacyPricingCache(debug = false): string[] {
+  const removed: string[] = [];
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return removed;
+    }
+
+    for (const legacyKey of LEGACY_CACHE_KEYS) {
+      if (window.localStorage.getItem(legacyKey) !== null) {
+        window.localStorage.removeItem(legacyKey);
+        removed.push(legacyKey);
+      }
+    }
+
+    const ratesEntry = readLocalStorage<Partial<CachedRatesEntry>>(FX_RATES_CACHE_KEY);
+    if (
+      ratesEntry !== null &&
+      (ratesEntry.schemaVersion !== PRICING_CACHE_SCHEMA_VERSION ||
+        typeof ratesEntry.timestamp !== 'number' ||
+        !ratesEntry.rates ||
+        typeof ratesEntry.rates !== 'object')
+    ) {
+      removeLocalStorage(FX_RATES_CACHE_KEY);
+      removed.push(`${FX_RATES_CACHE_KEY}(invalid-schema)`);
+    }
+
+    const countryEntry =
+      readLocalStorage<Partial<CachedCountryEntry>>(COUNTRY_CACHE_KEY);
+    if (
+      countryEntry !== null &&
+      (countryEntry.schemaVersion !== PRICING_CACHE_SCHEMA_VERSION ||
+        typeof countryEntry.timestamp !== 'number' ||
+        !normalizeCountryCode(countryEntry.countryCode))
+    ) {
+      removeLocalStorage(COUNTRY_CACHE_KEY);
+      removed.push(`${COUNTRY_CACHE_KEY}(invalid-schema)`);
+    }
+
+    if (removed.length > 0) {
+      logPricingDebug(debug, 'cache-purged', { removed });
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+  return removed;
+}
+
+interface RatesCacheLookup {
+  rates: Partial<Record<CurrencyCode, number>>;
+  isFresh: boolean;
+  ageMinutes: number;
+  sourceApi: string;
+}
+
+function readCachedRatesEntry(): RatesCacheLookup | null {
+  const entry = readLocalStorage<CachedRatesEntry>(FX_RATES_CACHE_KEY);
+  if (
+    !entry ||
+    entry.schemaVersion !== PRICING_CACHE_SCHEMA_VERSION ||
+    typeof entry.timestamp !== 'number' ||
+    !entry.rates ||
+    typeof entry.rates !== 'object'
+  ) {
+    return null;
+  }
+
+  const sanitized: Partial<Record<CurrencyCode, number>> = {};
+  for (const code of Object.keys(CURRENCY_CONFIG) as CurrencyCode[]) {
+    const rawRate = entry.rates[code];
+    if (isValidExchangeRate(rawRate)) {
+      sanitized[code] = rawRate;
+    }
+  }
+
+  if (Object.keys(sanitized).length === 0) {
+    return null;
+  }
+
+  const ageMs = Math.max(0, Date.now() - entry.timestamp);
+  return {
+    rates: sanitized,
+    isFresh: ageMs <= CACHE_TTL_MS,
+    ageMinutes: Math.round(ageMs / 60000),
+    sourceApi: entry.sourceApi ?? 'unknown',
+  };
+}
+
+function writeCachedRates(
+  rates: Partial<Record<CurrencyCode, number>>,
+  sourceApi: string
+): void {
   writeLocalStorage(FX_RATES_CACHE_KEY, {
+    schemaVersion: PRICING_CACHE_SCHEMA_VERSION,
     rates,
+    sourceApi,
     timestamp: Date.now(),
   } satisfies CachedRatesEntry);
 }
 
+const VALID_COUNTRY_SOURCES = new Set<
+  Exclude<PricingDetectionSource, 'default' | 'manual'>
+>([
+  'header',
+  'ip',
+  'ip-primary',
+  'ip-secondary',
+  'ip-tertiary',
+  'timezone',
+  'language',
+]);
+
+function isHighConfidenceCountrySource(
+  source: PricingDetectionSource
+): boolean {
+  return (
+    source === 'header' ||
+    source === 'ip' ||
+    source === 'ip-primary' ||
+    source === 'ip-secondary' ||
+    source === 'ip-tertiary'
+  );
+}
+
 function readCachedCountry(): {
   countryCode: string;
-  source: 'ip' | 'timezone' | 'language';
+  source: Exclude<PricingDetectionSource, 'default' | 'manual'>;
+  ageMinutes: number;
 } | null {
   const entry = readLocalStorage<CachedCountryEntry>(COUNTRY_CACHE_KEY);
-  if (!entry || typeof entry.timestamp !== 'number' || !entry.countryCode) {
+  if (
+    !entry ||
+    entry.schemaVersion !== PRICING_CACHE_SCHEMA_VERSION ||
+    typeof entry.timestamp !== 'number'
+  ) {
     return null;
   }
-  if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
+  const normalizedCountry = normalizeCountryCode(entry.countryCode);
+  if (!normalizedCountry) {
     return null;
   }
-  if (!/^[A-Z]{2}$/.test(entry.countryCode)) {
+  const source = VALID_COUNTRY_SOURCES.has(entry.source) ? entry.source : 'ip';
+  const ttl = isHighConfidenceCountrySource(source)
+    ? CACHE_TTL_MS
+    : LOW_CONFIDENCE_COUNTRY_TTL_MS;
+  const ageMs = Math.max(0, Date.now() - entry.timestamp);
+  if (ageMs > ttl) {
     return null;
   }
-  const source =
-    entry.source === 'ip' ||
-    entry.source === 'timezone' ||
-    entry.source === 'language'
-      ? entry.source
-      : 'ip';
-  return { countryCode: entry.countryCode, source };
+  return {
+    countryCode: normalizedCountry,
+    source,
+    ageMinutes: Math.round(ageMs / 60000),
+  };
 }
 
 function writeCachedCountry(
   countryCode: string,
-  source: 'ip' | 'timezone' | 'language'
+  source: Exclude<PricingDetectionSource, 'default' | 'manual'>
 ): void {
+  const normalizedCountry = normalizeCountryCode(countryCode);
+  if (!normalizedCountry) return;
   writeLocalStorage(COUNTRY_CACHE_KEY, {
-    countryCode,
+    schemaVersion: PRICING_CACHE_SCHEMA_VERSION,
+    countryCode: normalizedCountry,
     source,
     timestamp: Date.now(),
   } satisfies CachedCountryEntry);
@@ -758,31 +983,221 @@ export function writeCurrencyOverride(
   }
 }
 
-async function detectCountryFromIp(): Promise<string | null> {
+interface GeoEndpointAttempt {
+  countryCode: string | null;
+  source: Exclude<PricingDetectionSource, 'default' | 'manual'>;
+}
+
+async function detectCountryFromHeader(
+  debug: boolean
+): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
   try {
     const response = await fetchWithTimeout(
-      'https://ipapi.co/country/',
-      IP_GEO_TIMEOUT_MS,
-      'text/plain'
+      '/api/geo',
+      HEADER_GEO_TIMEOUT_MS,
+      'application/json'
     );
-    if (!response.ok) return null;
-    const text = (await response.text()).trim().toUpperCase();
-    return /^[A-Z]{2}$/.test(text) ? text : null;
-  } catch {
+    if (!response.ok) {
+      logPricingDebug(debug, 'geo-attempt', {
+        source: 'header',
+        status: response.status,
+        countryCode: null,
+      });
+      return null;
+    }
+    const data = (await response.json()) as { countryCode?: unknown } | null;
+    const countryCode = normalizeCountryCode(data?.countryCode);
+    logPricingDebug(debug, 'geo-attempt', {
+      source: 'header',
+      status: response.status,
+      countryCode,
+    });
+    return countryCode;
+  } catch (error) {
+    logPricingDebug(debug, 'geo-attempt', {
+      source: 'header',
+      error: error instanceof Error ? error.name : 'Error',
+    });
     return null;
   }
 }
 
-async function fetchLiveRatesTable(): Promise<Partial<
-  Record<CurrencyCode, number>
-> | null> {
+async function detectCountryFromGeoJs(debug: boolean): Promise<string | null> {
+  try {
+    const response = await fetchWithTimeout(
+      'https://get.geojs.io/v1/ip/country.json',
+      IP_GEO_TIMEOUT_MS,
+      'application/json'
+    );
+    if (!response.ok) {
+      logPricingDebug(debug, 'geo-attempt', {
+        source: 'ip-primary (geojs)',
+        status: response.status,
+        countryCode: null,
+      });
+      return null;
+    }
+    const data = (await response.json()) as { country?: unknown } | null;
+    const countryCode = normalizeCountryCode(data?.country);
+    logPricingDebug(debug, 'geo-attempt', {
+      source: 'ip-primary (geojs)',
+      status: response.status,
+      countryCode,
+    });
+    return countryCode;
+  } catch (error) {
+    logPricingDebug(debug, 'geo-attempt', {
+      source: 'ip-primary (geojs)',
+      error: error instanceof Error ? error.name : 'Error',
+    });
+    return null;
+  }
+}
+
+async function detectCountryFromCountryIs(
+  debug: boolean
+): Promise<string | null> {
+  try {
+    const response = await fetchWithTimeout(
+      'https://api.country.is/',
+      IP_GEO_TIMEOUT_MS,
+      'application/json'
+    );
+    if (!response.ok) {
+      logPricingDebug(debug, 'geo-attempt', {
+        source: 'ip-secondary (country.is)',
+        status: response.status,
+        countryCode: null,
+      });
+      return null;
+    }
+    const data = (await response.json()) as { country?: unknown } | null;
+    const countryCode = normalizeCountryCode(data?.country);
+    logPricingDebug(debug, 'geo-attempt', {
+      source: 'ip-secondary (country.is)',
+      status: response.status,
+      countryCode,
+    });
+    return countryCode;
+  } catch (error) {
+    logPricingDebug(debug, 'geo-attempt', {
+      source: 'ip-secondary (country.is)',
+      error: error instanceof Error ? error.name : 'Error',
+    });
+    return null;
+  }
+}
+
+async function detectCountryFromIpApi(debug: boolean): Promise<string | null> {
+  try {
+    const response = await fetchWithTimeout(
+      'https://ipapi.co/country/',
+      TERTIARY_IP_GEO_TIMEOUT_MS,
+      'text/plain'
+    );
+    if (!response.ok) {
+      logPricingDebug(debug, 'geo-attempt', {
+        source: 'ip-tertiary (ipapi.co)',
+        status: response.status,
+        countryCode: null,
+      });
+      return null;
+    }
+    const countryCode = normalizeCountryCode(await response.text());
+    logPricingDebug(debug, 'geo-attempt', {
+      source: 'ip-tertiary (ipapi.co)',
+      status: response.status,
+      countryCode,
+    });
+    return countryCode;
+  } catch (error) {
+    logPricingDebug(debug, 'geo-attempt', {
+      source: 'ip-tertiary (ipapi.co)',
+      error: error instanceof Error ? error.name : 'Error',
+    });
+    return null;
+  }
+}
+
+async function detectCountryCascade(
+  debug: boolean,
+  forceOffline = false
+): Promise<GeoEndpointAttempt | null> {
+  if (!forceOffline) {
+    const headerCountry = await detectCountryFromHeader(debug);
+    if (headerCountry) {
+      return { countryCode: headerCountry, source: 'header' };
+    }
+
+    const geoJsCountry = await detectCountryFromGeoJs(debug);
+    if (geoJsCountry) {
+      return { countryCode: geoJsCountry, source: 'ip-primary' };
+    }
+
+    const countryIsCountry = await detectCountryFromCountryIs(debug);
+    if (countryIsCountry) {
+      return { countryCode: countryIsCountry, source: 'ip-secondary' };
+    }
+
+    const ipApiCountry = await detectCountryFromIpApi(debug);
+    if (ipApiCountry) {
+      return { countryCode: ipApiCountry, source: 'ip-tertiary' };
+    }
+  }
+
+  const tzCountry = detectCountryFromTimeZone();
+  logPricingDebug(debug, 'geo-attempt', {
+    source: 'timezone',
+    countryCode: tzCountry,
+  });
+  if (tzCountry) {
+    return { countryCode: tzCountry, source: 'timezone' };
+  }
+
+  const langCountry = detectCountryFromLanguage();
+  logPricingDebug(debug, 'geo-attempt', {
+    source: 'language',
+    countryCode: langCountry,
+  });
+  if (langCountry) {
+    return { countryCode: langCountry, source: 'language' };
+  }
+
+  return null;
+}
+
+function sanitizeRatesMap(
+  rawRates: Record<string, unknown>,
+  lowercaseKeys = false
+): Partial<Record<CurrencyCode, number>> | null {
+  const sanitized: Partial<Record<CurrencyCode, number>> = {};
+  for (const code of Object.keys(CURRENCY_CONFIG) as CurrencyCode[]) {
+    const key = lowercaseKeys ? code.toLowerCase() : code;
+    const rawRate = rawRates[key];
+    if (isValidExchangeRate(rawRate)) {
+      sanitized[code] = rawRate;
+    }
+  }
+  return Object.keys(sanitized).length > 0 ? sanitized : null;
+}
+
+async function fetchLiveRatesFromErApi(
+  debug: boolean
+): Promise<Partial<Record<CurrencyCode, number>> | null> {
   try {
     const response = await fetchWithTimeout(
       'https://open.er-api.com/v6/latest/USD',
       EXCHANGE_RATE_TIMEOUT_MS,
       'application/json'
     );
-    if (!response.ok) return null;
+    if (!response.ok) {
+      logPricingDebug(debug, 'fx-attempt', {
+        source: 'open.er-api.com',
+        status: response.status,
+      });
+      return null;
+    }
 
     const data = (await response.json()) as {
       result?: unknown;
@@ -790,60 +1205,190 @@ async function fetchLiveRatesTable(): Promise<Partial<
     } | null;
 
     if (!data || data.result !== 'success' || !data.rates) {
+      logPricingDebug(debug, 'fx-attempt', {
+        source: 'open.er-api.com',
+        status: response.status,
+        invalidPayload: true,
+      });
       return null;
     }
 
-    const sanitized: Partial<Record<CurrencyCode, number>> = {};
-    for (const code of Object.keys(CURRENCY_CONFIG) as CurrencyCode[]) {
-      const rawRate = data.rates[code];
-      if (isValidExchangeRate(rawRate)) {
-        sanitized[code] = rawRate;
-      }
-    }
+    const sanitized = sanitizeRatesMap(data.rates, false);
+    logPricingDebug(debug, 'fx-attempt', {
+      source: 'open.er-api.com',
+      status: response.status,
+      currenciesLoaded: sanitized ? Object.keys(sanitized).length : 0,
+    });
+    if (!sanitized) return null;
 
-    if (Object.keys(sanitized).length === 0) {
-      return null;
-    }
-
-    writeCachedRates(sanitized);
+    writeCachedRates(sanitized, 'open.er-api.com');
     return sanitized;
-  } catch {
+  } catch (error) {
+    logPricingDebug(debug, 'fx-attempt', {
+      source: 'open.er-api.com',
+      error: error instanceof Error ? error.name : 'Error',
+    });
     return null;
   }
 }
 
+async function fetchLiveRatesFromCurrencyApi(
+  debug: boolean
+): Promise<Partial<Record<CurrencyCode, number>> | null> {
+  try {
+    const response = await fetchWithTimeout(
+      'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
+      EXCHANGE_RATE_TIMEOUT_MS,
+      'application/json'
+    );
+    if (!response.ok) {
+      logPricingDebug(debug, 'fx-attempt', {
+        source: 'currency-api (jsdelivr)',
+        status: response.status,
+      });
+      return null;
+    }
+
+    const data = (await response.json()) as {
+      usd?: Record<string, unknown>;
+    } | null;
+
+    if (!data || !data.usd || typeof data.usd !== 'object') {
+      logPricingDebug(debug, 'fx-attempt', {
+        source: 'currency-api (jsdelivr)',
+        status: response.status,
+        invalidPayload: true,
+      });
+      return null;
+    }
+
+    const sanitized = sanitizeRatesMap(data.usd, true);
+    logPricingDebug(debug, 'fx-attempt', {
+      source: 'currency-api (jsdelivr)',
+      status: response.status,
+      currenciesLoaded: sanitized ? Object.keys(sanitized).length : 0,
+    });
+    if (!sanitized) return null;
+
+    writeCachedRates(sanitized, 'currency-api');
+    return sanitized;
+  } catch (error) {
+    logPricingDebug(debug, 'fx-attempt', {
+      source: 'currency-api (jsdelivr)',
+      error: error instanceof Error ? error.name : 'Error',
+    });
+    return null;
+  }
+}
+
+async function fetchLiveRatesTable(
+  debug: boolean
+): Promise<Partial<Record<CurrencyCode, number>> | null> {
+  const primary = await fetchLiveRatesFromErApi(debug);
+  if (primary) return primary;
+  return fetchLiveRatesFromCurrencyApi(debug);
+}
+
+export interface ResolvePricingOptions {
+  /** Force a specific ISO 3166-1 alpha-2 country code (for diagnostics/tests). */
+  forceCountry?: string;
+  /** Skip reading cached country/rates (stale cache still checked if live fails unless skipCache). */
+  skipCache?: boolean;
+  /** Simulate offline network (skips external fetch calls). */
+  forceOffline?: boolean;
+  /** Override dev/flag console diagnostics. */
+  debug?: boolean;
+}
+
 /**
- * Resolves rate for a given currency.
- * - For auto-detection: requires a valid live or 24h-cached rate; otherwise returns null so caller falls back to USD.
- * - For explicit manual selection: tries cache -> live -> validated static fallback table.
+ * Resolves exchange rate using resilient fallback order:
+ * 1. Fresh cache (<= 24h) -> rateSource: 'cache'
+ * 2. Live FX cascade (open.er-api.com -> currency-api jsdelivr) -> rateSource: 'live'
+ * 3. Stale cache (> 24h, still valid finite numeric rate) -> rateSource: 'stale-cache' (marked estimated)
+ * 4. Static fallback table (only when allowStaticFallback === true, e.g., explicit manual selection) -> rateSource: 'fallback'
+ * 5. Otherwise null -> caller cleanly falls back to USD.
  */
 async function resolveExchangeRate(
   currency: CurrencyCode,
-  allowStaticFallback: boolean
-): Promise<{ rate: number; rateSource: ExchangeRateSource } | null> {
+  allowStaticFallback: boolean,
+  options: ResolvePricingOptions = {}
+): Promise<{
+  rate: number;
+  rateSource: ExchangeRateSource;
+  isEstimatedRate: boolean;
+} | null> {
   if (currency === 'USD') {
-    return { rate: 1, rateSource: 'default' };
+    return { rate: 1, rateSource: 'default', isEstimatedRate: false };
   }
 
-  const cachedRates = readCachedRates();
-  const cachedRate = cachedRates?.[currency];
-  if (isValidExchangeRate(cachedRate)) {
-    return { rate: cachedRate, rateSource: 'cache' };
+  const debug = options.debug ?? isPricingDebugEnabled();
+  const cachedEntry = options.skipCache ? null : readCachedRatesEntry();
+
+  if (cachedEntry?.isFresh) {
+    const freshRate = cachedEntry.rates[currency];
+    if (isValidExchangeRate(freshRate)) {
+      logPricingDebug(debug, 'fx-resolved', {
+        currency,
+        rate: freshRate,
+        rateSource: 'cache',
+        ageMinutes: cachedEntry.ageMinutes,
+        sourceApi: cachedEntry.sourceApi,
+      });
+      return { rate: freshRate, rateSource: 'cache', isEstimatedRate: false };
+    }
   }
 
-  const liveRates = await fetchLiveRatesTable();
-  const liveRate = liveRates?.[currency];
-  if (isValidExchangeRate(liveRate)) {
-    return { rate: liveRate, rateSource: 'live' };
+  if (!options.forceOffline) {
+    const liveRates = await fetchLiveRatesTable(debug);
+    const liveRate = liveRates?.[currency];
+    if (isValidExchangeRate(liveRate)) {
+      logPricingDebug(debug, 'fx-resolved', {
+        currency,
+        rate: liveRate,
+        rateSource: 'live',
+      });
+      return { rate: liveRate, rateSource: 'live', isEstimatedRate: false };
+    }
+  } else {
+    logPricingDebug(debug, 'fx-offline', { currency });
+  }
+
+  // Fallback to expired valid cached rate (marked estimated) before giving up to USD.
+  if (cachedEntry && !cachedEntry.isFresh) {
+    const staleRate = cachedEntry.rates[currency];
+    if (isValidExchangeRate(staleRate)) {
+      logPricingDebug(debug, 'fx-resolved', {
+        currency,
+        rate: staleRate,
+        rateSource: 'stale-cache',
+        ageMinutes: cachedEntry.ageMinutes,
+        sourceApi: cachedEntry.sourceApi,
+      });
+      return {
+        rate: staleRate,
+        rateSource: 'stale-cache',
+        isEstimatedRate: true,
+      };
+    }
   }
 
   if (allowStaticFallback) {
     const staticFallback = CURRENCY_CONFIG[currency].fallbackRate;
     if (isValidExchangeRate(staticFallback)) {
-      return { rate: staticFallback, rateSource: 'fallback' };
+      logPricingDebug(debug, 'fx-resolved', {
+        currency,
+        rate: staticFallback,
+        rateSource: 'fallback',
+      });
+      return {
+        rate: staticFallback,
+        rateSource: 'fallback',
+        isEstimatedRate: true,
+      };
     }
   }
 
+  logPricingDebug(debug, 'fx-unresolved-fallback-usd', { currency });
   return null;
 }
 
@@ -851,7 +1396,8 @@ export async function resolvePricingForCurrency(
   currency: CurrencyCode,
   countryCode: string | null,
   source: PricingDetectionSource,
-  allowStaticFallback: boolean
+  allowStaticFallback: boolean,
+  options: ResolvePricingOptions = {}
 ): Promise<ResolvedLocalPricing> {
   if (!isSupportedCurrencyCode(currency) || currency === 'USD') {
     return {
@@ -860,18 +1406,23 @@ export async function resolvePricingForCurrency(
       rate: 1,
       source: source === 'manual' ? 'manual' : source,
       rateSource: 'default',
+      isEstimatedRate: false,
     };
   }
 
-  const resolvedRate = await resolveExchangeRate(currency, allowStaticFallback);
+  const resolvedRate = await resolveExchangeRate(
+    currency,
+    allowStaticFallback,
+    options
+  );
   if (!resolvedRate) {
-    // Hardened fallback: if rate is invalid/missing or network failed during auto-detection, fall back to USD.
     return {
       countryCode,
       currency: 'USD',
       rate: 1,
       source: 'default',
       rateSource: 'default',
+      isEstimatedRate: false,
     };
   }
 
@@ -881,56 +1432,74 @@ export async function resolvePricingForCurrency(
     rate: resolvedRate.rate,
     source,
     rateSource: resolvedRate.rateSource,
+    isEstimatedRate: resolvedRate.isEstimatedRate,
   };
 }
 
-export async function resolveLocalPricing(): Promise<ResolvedLocalPricing> {
-  // 0. Honor explicit manual user override first
-  const manualOverride = readCurrencyOverride();
-  if (manualOverride) {
-    return resolvePricingForCurrency(
-      manualOverride,
-      CURRENCY_DEFAULT_COUNTRY[manualOverride],
-      'manual',
-      true
-    );
+export async function resolveLocalPricing(
+  options: ResolvePricingOptions = {}
+): Promise<ResolvedLocalPricing> {
+  const debug = options.debug ?? isPricingDebugEnabled();
+  purgeLegacyPricingCache(debug);
+
+  // 0. Honor explicit manual user override first (unless forceCountry test option is passed)
+  if (!options.forceCountry) {
+    const manualOverride = readCurrencyOverride();
+    if (manualOverride) {
+      const manualResult = await resolvePricingForCurrency(
+        manualOverride,
+        CURRENCY_DEFAULT_COUNTRY[manualOverride],
+        'manual',
+        true,
+        options
+      );
+      logPricingDebug(debug, 'resolved', { ...manualResult });
+      return manualResult;
+    }
   }
 
-  // 1. Check 24h cached country detection
   let countryCode: string | null = null;
-  let source: 'ip' | 'timezone' | 'language' | 'default' = 'default';
+  let source: PricingDetectionSource = 'default';
 
-  const cachedCountry = readCachedCountry();
-  if (cachedCountry) {
-    countryCode = cachedCountry.countryCode;
-    source = cachedCountry.source;
+  const forcedCountry = normalizeCountryCode(options.forceCountry);
+  if (forcedCountry) {
+    countryCode = forcedCountry;
+    source = 'manual';
   } else {
-    // 2. Try fast IP geolocation (~2s timeout)
-    const ipCountry = await detectCountryFromIp();
-    if (ipCountry) {
-      countryCode = ipCountry;
-      source = 'ip';
+    // 1. Check cached country detection (24h for IP/header, 15m for timezone/language)
+    const cachedCountry = options.skipCache ? null : readCachedCountry();
+    if (cachedCountry) {
+      countryCode = cachedCountry.countryCode;
+      source = cachedCountry.source;
+      logPricingDebug(debug, 'geo-cache-hit', {
+        countryCode,
+        source,
+        ageMinutes: cachedCountry.ageMinutes,
+      });
     } else {
-      // 3. Fall back to device timezone
-      const tzCountry = detectCountryFromTimeZone();
-      if (tzCountry) {
-        countryCode = tzCountry;
-        source = 'timezone';
-      } else {
-        // 4. Fall back to navigator.language region
-        const langCountry = detectCountryFromLanguage();
-        if (langCountry) {
-          countryCode = langCountry;
-          source = 'language';
-        }
+      // 2. Resilient cascade: /api/geo -> geojs -> country.is -> ipapi -> timezone -> language -> USD
+      const detected = await detectCountryCascade(
+        debug,
+        Boolean(options.forceOffline)
+      );
+      if (detected?.countryCode) {
+        countryCode = detected.countryCode;
+        source = detected.source;
+        // Persist high-confidence IP/header detections for 24h; low-confidence only for 15m
+        // so transient geo-IP failures never permanently pin a visitor to USD.
+        writeCachedCountry(detected.countryCode, detected.source);
       }
-    }
-
-    if (countryCode && source !== 'default') {
-      writeCachedCountry(countryCode, source);
     }
   }
 
   const currency = getCurrencyForCountry(countryCode);
-  return resolvePricingForCurrency(currency, countryCode, source, false);
+  const resolved = await resolvePricingForCurrency(
+    currency,
+    countryCode,
+    source,
+    false,
+    options
+  );
+  logPricingDebug(debug, 'resolved', { ...resolved });
+  return resolved;
 }

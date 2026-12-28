@@ -47,7 +47,8 @@ export function useLocalPricing(): UseLocalPricingResult {
           prev.rate === resolved.rate &&
           prev.countryCode === resolved.countryCode &&
           prev.source === resolved.source &&
-          prev.rateSource === resolved.rateSource
+          prev.rateSource === resolved.rateSource &&
+          prev.isEstimatedRate === resolved.isEstimatedRate
             ? prev
             : resolved
         );
