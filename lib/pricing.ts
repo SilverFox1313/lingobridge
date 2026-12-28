@@ -1626,11 +1626,14 @@ export async function resolveLocalPricing(
   }
 
   const currency = getCurrencyForCountry(countryCode);
+  // If a supported non-USD country was detected (via /api/geo, IP, timezone, or locale)
+  // and live + cached FX rates are unavailable, use the validated reference fallbackRate
+  // (marked estimated) instead of silently collapsing back to USD.
   const resolved = await resolvePricingForCurrency(
     currency,
     countryCode,
     source,
-    false,
+    currency !== 'USD',
     options
   );
   logPricingDebug(debug, 'resolved', { ...resolved });
