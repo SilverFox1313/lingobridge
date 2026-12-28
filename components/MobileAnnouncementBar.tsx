@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowRight, Plane } from 'lucide-react';
+import { ArrowRight, Zap } from 'lucide-react';
 
 const DEADLINE_STORAGE_KEY = 'lb_promo_deadline_v1';
 const WINDOW_DURATION_MS = 6 * 60 * 60 * 1000; // 6-hour rolling window
@@ -84,21 +84,28 @@ export function MobileAnnouncementBar({
     <div
       role="region"
       aria-label="Promoción por tiempo limitado"
-      className="flex h-9 w-full items-center justify-between gap-3 overflow-hidden border-b border-black/5 bg-transparent px-3 text-[11px] tracking-tight text-[#3F444E] sm:hidden"
+      className="relative flex h-9 w-full items-center justify-between gap-2 overflow-hidden border-b border-white/50 bg-white/35 px-3 text-[11px] tracking-tight shadow-[0_1px_0_rgba(0,0,0,0.04)] backdrop-blur-md sm:hidden"
     >
-      {/* Left/center subtle editorial urgency copy + bare tabular countdown */}
-      <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-        <Plane
-          className="h-3 w-3 shrink-0 rotate-45 text-[#F45B35]/80"
-          strokeWidth={1.9}
-          aria-hidden="true"
-        />
-        <span className="truncate whitespace-nowrap">
-          Desde <span className="font-semibold text-[#111111]">$44</span> ·
-          Cierra en{' '}
+      {/* Full-width glass shimmer sweep running behind crisp foreground content */}
+      <span
+        aria-hidden="true"
+        className="lb-shimmer-overlay pointer-events-none absolute inset-y-0 left-0 z-0 w-1/2"
+      />
+
+      {/* Left Zap icon */}
+      <Zap
+        className="relative z-10 h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-600"
+        strokeWidth={2}
+        aria-hidden="true"
+      />
+
+      {/* Center solid amber text + tabular countdown */}
+      <div className="relative z-10 flex min-w-0 flex-1 items-center justify-start whitespace-nowrap">
+        <span className="font-semibold text-amber-700 whitespace-nowrap">
+          Oferta termina en{' '}
           <span
             aria-live="off"
-            className="font-mono font-semibold text-[#111111] tabular-nums"
+            className="font-mono font-bold text-amber-800 tabular-nums"
           >
             {formatCountdown(remainingMs)}
           </span>
@@ -109,7 +116,7 @@ export function MobileAnnouncementBar({
       <button
         type="button"
         onClick={onBookTrial}
-        className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold tracking-tight text-[#F45B35] transition-colors hover:text-[#DF4924] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-1 rounded-sm"
+        className="relative z-10 inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold tracking-tight text-[#F45B35] transition-colors hover:text-[#DF4924] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-1 rounded-sm"
       >
         <span>Reservar</span>
         <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
