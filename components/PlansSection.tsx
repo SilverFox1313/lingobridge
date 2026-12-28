@@ -2,6 +2,8 @@
 
 import { Check } from 'lucide-react';
 import { ScrollReveal, type StaggerIndex } from '@/components/ScrollReveal';
+import { formatPlanPrice } from '@/lib/pricing';
+import { useLocalPricing } from '@/hooks/useLocalPricing';
 
 export interface PlanOption {
   id: string;
@@ -18,7 +20,7 @@ export const PLANS: PlanOption[] = [
     id: 'basico',
     name: 'Plan Básico',
     frequency: '2 clases por semana',
-    price: 65,
+    price: 49,
     summary: 'Ideal para mantener constancia y ganar seguridad al hablar.',
     features: [
       '8 clases en vivo 1 a 1 al mes',
@@ -31,7 +33,7 @@ export const PLANS: PlanOption[] = [
     id: 'intensivo',
     name: 'Plan Intensivo',
     frequency: '3 clases por semana',
-    price: 90,
+    price: 75,
     summary: 'Equilibrio entre ritmo de práctica y avance visible mes a mes.',
     features: [
       '12 clases en vivo 1 a 1 al mes',
@@ -45,7 +47,7 @@ export const PLANS: PlanOption[] = [
     id: 'conversacional-pro',
     name: 'Plan Conversacional Pro',
     frequency: '4 clases por semana',
-    price: 115,
+    price: 99,
     summary: 'Pensado para entrevistas, trabajo remoto o metas a corto plazo.',
     features: [
       '16 clases en vivo 1 a 1 al mes',
@@ -61,6 +63,8 @@ interface PlansSectionProps {
 }
 
 export function PlansSection({ onSelectPlan }: PlansSectionProps) {
+  const localPricing = useLocalPricing();
+
   return (
     <section id="planes" className="scroll-mt-20 bg-white py-20 md:py-24">
       <div className="mx-auto max-w-6xl px-6">
@@ -74,8 +78,8 @@ export function PlansSection({ onSelectPlan }: PlansSectionProps) {
                 Planes mensuales
               </h2>
               <p className="mt-3 text-base leading-relaxed text-[#5B616E]">
-                Tarifas claras en dólares (USD). Pagas mes a mes por tus sesiones
-                individuales sin cargos ocultos.
+                Tarifas claras en tu moneda local (o USD). Pagas mes a mes por
+                tus sesiones individuales sin cargos ocultos.
               </p>
             </div>
             <p className="text-sm font-medium text-[#5B616E]">
@@ -85,41 +89,59 @@ export function PlansSection({ onSelectPlan }: PlansSectionProps) {
         </ScrollReveal>
 
         <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {PLANS.map((plan, index) => (
-            <ScrollReveal
-              key={plan.id}
-              staggerIndex={index as StaggerIndex}
-              className="flex"
-            >
-              <article
-                className={`soft-card-shadow flex w-full flex-col justify-between rounded-3xl p-8 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_50px_-20px_rgba(17,17,17,0.16)] motion-reduce:transition-none ${
-                  plan.highlighted
-                    ? 'bg-[#FDEFE4] ring-1 ring-[#F45B35]/30'
-                    : 'bg-[#F6F7F8]'
-                }`}
+          {PLANS.map((plan, index) => {
+            const formatted = formatPlanPrice(plan.price, localPricing);
+            const priceSizeClass =
+              formatted.displayAmount.length >= 8
+                ? 'text-[2rem] xl:text-4xl'
+                : formatted.displayAmount.length >= 6
+                  ? 'text-4xl'
+                  : 'text-5xl';
+
+            return (
+              <ScrollReveal
+                key={plan.id}
+                staggerIndex={index as StaggerIndex}
+                className="flex"
               >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-xl font-bold text-[#111111]">
-                    {plan.name}
-                  </h3>
-                  {plan.highlighted && (
-                    <span className="inline-flex items-center rounded-full bg-[#C8F34A] px-3 py-1 text-[11px] font-bold text-[#111111] whitespace-nowrap shrink-0">
-                      Más elegido
-                    </span>
-                  )}
-                </div>
+                <article
+                  className={`soft-card-shadow flex w-full flex-col justify-between rounded-3xl p-8 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_24px_50px_-20px_rgba(17,17,17,0.16)] motion-reduce:transition-none ${
+                    plan.highlighted
+                      ? 'bg-[#FDEFE4] ring-1 ring-[#F45B35]/30'
+                      : 'bg-[#F6F7F8]'
+                  }`}
+                >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-xl font-bold text-[#111111]">
+                      {plan.name}
+                    </h3>
+                    {plan.highlighted && (
+                      <span className="inline-flex items-center rounded-full bg-[#C8F34A] px-3 py-1 text-[11px] font-bold text-[#111111] whitespace-nowrap shrink-0">
+                        Más elegido
+                      </span>
+                    )}
+                  </div>
 
-                <p className="mt-1 text-sm text-[#5B616E]">{plan.frequency}</p>
+                  <p className="mt-1 text-sm text-[#5B616E]">{plan.frequency}</p>
 
-                <div className="mt-6 flex items-baseline gap-1.5">
-                  <span className="font-display text-5xl font-bold tracking-tight text-[#111111] tabular-nums">
-                    ${plan.price}
-                  </span>
-                  <span className="text-sm font-medium text-[#5B616E]">
-                    USD / mes
-                  </span>
-                </div>
+                  <div className="mt-6">
+                    <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                      <span
+                        className={`font-display ${priceSizeClass} font-bold tracking-tight text-[#111111] tabular-nums whitespace-nowrap`}
+                      >
+                        {formatted.displayAmount}
+                      </span>
+                      <span className="text-sm font-medium text-[#5B616E] whitespace-nowrap">
+                        {formatted.suffix}
+                      </span>
+                    </div>
+                    {formatted.isConverted && formatted.usdReference && (
+                      <p className="mt-1 text-xs font-medium text-[#5B616E] tabular-nums">
+                        {formatted.usdReference}
+                      </p>
+                    )}
+                  </div>
 
                 <p className="mt-4 text-sm leading-relaxed text-[#5B616E]">
                   {plan.summary}
@@ -163,7 +185,8 @@ export function PlansSection({ onSelectPlan }: PlansSectionProps) {
               </button>
               </article>
             </ScrollReveal>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>
