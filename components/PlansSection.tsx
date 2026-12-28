@@ -36,6 +36,8 @@ export function PlansSection({
   return (
     <section
       id="planes"
+      data-active-currency={pricing.currency}
+      data-rate-source={pricing.rateSource}
       className="scroll-mt-[108px] sm:scroll-mt-20 bg-white py-20 md:py-24"
     >
       <div className="mx-auto max-w-6xl px-6">
@@ -56,9 +58,9 @@ export function PlansSection({
 
             <div className="flex flex-col items-start gap-2 md:items-end">
               {onCurrencyChange && (
-                <div className="relative inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-[#F6F7F8] pl-3 pr-2.5 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-slate-300 focus-within:border-[#F45B35] focus-within:ring-2 focus-within:ring-[#F45B35]/20">
+                <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-[#F6F7F8] pl-3 pr-2.5 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-slate-300 focus-within:border-[#F45B35] focus-within:ring-2 focus-within:ring-[#F45B35]/20">
                   <Globe
-                    className="h-3.5 w-3.5 shrink-0 text-[#5B616E]"
+                    className="pointer-events-none h-3.5 w-3.5 shrink-0 text-[#5B616E]"
                     aria-hidden="true"
                   />
                   <label htmlFor="lb-currency-selector" className="sr-only">
@@ -66,24 +68,32 @@ export function PlansSection({
                   </label>
                   <select
                     id="lb-currency-selector"
+                    name="currency"
+                    aria-label="Moneda de visualización"
                     value={overrideCurrency}
                     onChange={(event) => {
-                      const val = event.target.value;
+                      const val = event.target.value.trim().toUpperCase();
                       onCurrencyChange(
                         val === 'AUTO' ? 'AUTO' : (val as CurrencyCode)
                       );
                     }}
-                    className="cursor-pointer appearance-none bg-transparent pr-4 text-xs font-semibold text-[#111111] focus:outline-none"
+                    className="relative z-10 cursor-pointer appearance-none bg-transparent pr-5 text-xs font-semibold text-[#111111] focus:outline-none"
                   >
-                    <option value="AUTO">{autoLabel}</option>
+                    <option value="AUTO" className="bg-white text-[#111111]">
+                      {autoLabel}
+                    </option>
                     {CURRENCY_SELECTOR_OPTIONS.map((code) => (
-                      <option key={code} value={code}>
+                      <option
+                        key={code}
+                        value={code}
+                        className="bg-white text-[#111111]"
+                      >
                         {CURRENCY_CONFIG[code].label}
                       </option>
                     ))}
                   </select>
                   <ChevronDown
-                    className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-[#5B616E]"
+                    className="pointer-events-none absolute right-2.5 z-20 h-3.5 w-3.5 text-[#5B616E]"
                     aria-hidden="true"
                   />
                 </div>

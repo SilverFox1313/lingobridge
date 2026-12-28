@@ -41,7 +41,7 @@ export interface CurrencyConfig {
 
 export const CURRENCY_CONFIG: Record<CurrencyCode, CurrencyConfig> = {
   USD: { code: 'USD', symbol: '$', locale: 'en-US', label: 'USD · Dólar (US)', decimals: 0, roundStep: 1, fallbackRate: 1 },
-  DOP: { code: 'DOP', symbol: 'RD$', locale: 'es-DO', label: 'DOP · Peso dominicano (DO)', decimals: 0, roundStep: 10, fallbackRate: 60.5 },
+  DOP: { code: 'DOP', symbol: 'RD$', locale: 'es-DO', label: 'RD$ · DOP (República Dominicana)', decimals: 0, roundStep: 10, fallbackRate: 60.5 },
   MXN: { code: 'MXN', symbol: '$', locale: 'es-MX', label: 'MXN · Peso mexicano (MX)', decimals: 0, roundStep: 10, fallbackRate: 20.2 },
   COP: { code: 'COP', symbol: '$', locale: 'es-CO', label: 'COP · Peso colombiano (CO)', decimals: 0, roundStep: 1000, fallbackRate: 4200 },
   ARS: { code: 'ARS', symbol: '$', locale: 'es-AR', label: 'ARS · Peso argentino (AR)', decimals: 0, roundStep: 100, fallbackRate: 1050 },
@@ -351,7 +351,8 @@ const EXCHANGE_RATE_TIMEOUT_MS = 3000;
 export const PRICING_CACHE_SCHEMA_VERSION = 3;
 const FX_RATES_CACHE_KEY = 'lb_fx_rates_v3';
 const COUNTRY_CACHE_KEY = 'lb_country_v3';
-export const CURRENCY_OVERRIDE_KEY = 'lb_currency_override_v1';
+export const CURRENCY_OVERRIDE_KEY = 'preferredCurrency';
+const LEGACY_CURRENCY_OVERRIDE_KEY = 'lb_currency_override_v1';
 export const PRICING_DEBUG_KEY = 'lb_pricing_debug';
 
 const LEGACY_CACHE_KEYS = [
@@ -956,9 +957,20 @@ export function readCurrencyOverride(): CurrencyCode | null {
     if (typeof window === 'undefined' || !window.localStorage) {
       return null;
     }
-    const raw = window.localStorage.getItem(CURRENCY_OVERRIDE_KEY);
-    if (!raw || raw === 'AUTO') return null;
-    return isSupportedCurrencyCode(raw) ? raw : null;
+    const raw =
+      window.localStorage.getItem(CURRENCY_OVERRIDE_KEY) ??
+      window.localStorage.getItem(LEGACY_CURRENCY_OVERRIDE_KEY);
+    if (!raw) return null;
+    const normalized = raw.trim().toUpperCase();
+    if (normalized === 'AUTO') return null;
+    if (!isSupportedCurrencyCode(normalized)) return null;
+
+    // Migrate legacy override key once found
+    if (window.localStorage.getItem(CURRENCY_OVERRIDE_KEY) === null) {
+      window.localStorage.setItem(CURRENCY_OVERRIDE_KEY, normalized);
+      window.localStorage.removeItem(LEGACY_CURRENCY_OVERRIDE_KEY);
+    }
+    return normalized;
   } catch {
     return null;
   }
@@ -971,16 +983,76 @@ export function writeCurrencyOverride(
     if (typeof window === 'undefined' || !window.localStorage) {
       return;
     }
+    window.localStorage.removeItem(LEGACY_CURRENCY_OVERRIDE_KEY);
     if (currency === 'AUTO') {
       window.localStorage.removeItem(CURRENCY_OVERRIDE_KEY);
       return;
     }
-    if (isSupportedCurrencyCode(currency)) {
-      window.localStorage.setItem(CURRENCY_OVERRIDE_KEY, currency);
+    const normalized = currency.trim().toUpperCase();
+    if (isSupportedCurrencyCode(normalized)) {
+      window.localStorage.setItem(CURRENCY_OVERRIDE_KEY, normalized);
     }
   } catch {
     // Ignore storage errors.
   }
+}
+
+/**
+ * Synchronous pricing resolver used for instant 0ms UI updates when a user selects
+ * a currency manually or reloads with preferredCurrency stored in localStorage.
+ * Uses cached rate (fresh or stale) when available, otherwise the validated fallbackRate.
+ */
+export function getInstantPricingForCurrency(
+  currency: CurrencyCode,
+  source: PricingDetectionSource = 'manual'
+): ResolvedLocalPricing {
+  const normalized =
+    typeof currency === 'string' ? currency.trim().toUpperCase() : 'USD';
+  if (!isSupportedCurrencyCode(normalized) || normalized === 'USD') {
+    return {
+      countryCode: 'US',
+      currency: 'USD',
+      rate: 1,
+      source,
+      rateSource: 'default',
+      isEstimatedRate: false,
+    };
+  }
+
+  const cachedEntry = readCachedRatesEntry();
+  const cachedRate = cachedEntry?.rates[normalized];
+  if (isValidExchangeRate(cachedRate)) {
+    const isFresh = Boolean(cachedEntry?.isFresh);
+    return {
+      countryCode: CURRENCY_DEFAULT_COUNTRY[normalized],
+      currency: normalized,
+      rate: cachedRate,
+      source,
+      rateSource: isFresh ? 'cache' : 'stale-cache',
+      isEstimatedRate: !isFresh,
+    };
+  }
+
+  const fallbackRate = CURRENCY_CONFIG[normalized].fallbackRate;
+  if (isValidExchangeRate(fallbackRate)) {
+    return {
+      countryCode: CURRENCY_DEFAULT_COUNTRY[normalized],
+      currency: normalized,
+      rate: fallbackRate,
+      source,
+      rateSource: 'fallback',
+      isEstimatedRate: true,
+    };
+  }
+
+  return {
+    countryCode: 'US',
+    currency: 'USD',
+    rate: 1,
+    source: 'default',
+    rateSource: 'default',
+    isEstimatedRate: false,
+  };
 }
 
 interface GeoEndpointAttempt {
