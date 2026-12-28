@@ -348,9 +348,9 @@ const IP_GEO_TIMEOUT_MS = 3000;
 const TERTIARY_IP_GEO_TIMEOUT_MS = 2000;
 const EXCHANGE_RATE_TIMEOUT_MS = 3000;
 
-export const PRICING_CACHE_SCHEMA_VERSION = 3;
-const FX_RATES_CACHE_KEY = 'lb_fx_rates_v3';
-const COUNTRY_CACHE_KEY = 'lb_country_v3';
+export const PRICING_CACHE_SCHEMA_VERSION = 4;
+const FX_RATES_CACHE_KEY = 'lb_fx_rates_v4';
+const COUNTRY_CACHE_KEY = 'lb_country_v4';
 export const CURRENCY_OVERRIDE_KEY = 'preferredCurrency';
 const LEGACY_CURRENCY_OVERRIDE_KEY = 'lb_currency_override_v1';
 export const PRICING_DEBUG_KEY = 'lb_pricing_debug';
@@ -359,9 +359,11 @@ const LEGACY_CACHE_KEYS = [
   'lb_fx_rates',
   'lb_fx_rates_v1',
   'lb_fx_rates_v2',
+  'lb_fx_rates_v3',
   'lb_country',
   'lb_country_v1',
   'lb_country_v2',
+  'lb_country_v3',
   'lb_local_pricing',
   'lingobridge_pricing',
 ] as const;
@@ -1353,9 +1355,68 @@ async function fetchLiveRatesFromCurrencyApi(
   }
 }
 
+async function fetchLiveRatesFromServerApi(
+  debug: boolean
+): Promise<Partial<Record<CurrencyCode, number>> | null> {
+  if (typeof window === 'undefined') return null;
+  try {
+    const response = await fetchWithTimeout(
+      '/api/fx',
+      EXCHANGE_RATE_TIMEOUT_MS,
+      'application/json'
+    );
+    if (!response.ok) {
+      logPricingDebug(debug, 'fx-attempt', {
+        source: '/api/fx',
+        status: response.status,
+      });
+      return null;
+    }
+
+    const data = (await response.json()) as {
+      rates?: Record<string, unknown> | null;
+      source?: unknown;
+      stale?: unknown;
+    } | null;
+
+    if (!data || !data.rates || typeof data.rates !== 'object') {
+      logPricingDebug(debug, 'fx-attempt', {
+        source: '/api/fx',
+        status: response.status,
+        invalidPayload: true,
+      });
+      return null;
+    }
+
+    const sanitized = sanitizeRatesMap(data.rates, false);
+    logPricingDebug(debug, 'fx-attempt', {
+      source: '/api/fx',
+      status: response.status,
+      upstream: typeof data.source === 'string' ? data.source : 'server',
+      stale: Boolean(data.stale),
+      currenciesLoaded: sanitized ? Object.keys(sanitized).length : 0,
+    });
+    if (!sanitized) return null;
+
+    writeCachedRates(
+      sanitized,
+      typeof data.source === 'string' ? `/api/fx:${data.source}` : '/api/fx'
+    );
+    return sanitized;
+  } catch (error) {
+    logPricingDebug(debug, 'fx-attempt', {
+      source: '/api/fx',
+      error: error instanceof Error ? error.name : 'Error',
+    });
+    return null;
+  }
+}
+
 async function fetchLiveRatesTable(
   debug: boolean
 ): Promise<Partial<Record<CurrencyCode, number>> | null> {
+  const server = await fetchLiveRatesFromServerApi(debug);
+  if (server) return server;
   const primary = await fetchLiveRatesFromErApi(debug);
   if (primary) return primary;
   return fetchLiveRatesFromCurrencyApi(debug);

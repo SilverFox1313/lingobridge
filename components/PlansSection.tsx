@@ -28,15 +28,13 @@ export function PlansSection({
   overrideCurrency = 'AUTO',
   onCurrencyChange,
 }: PlansSectionProps) {
-  const autoLabel =
-    pricing.currency === 'USD'
-      ? 'Auto (USD)'
-      : `Auto (${pricing.currency})`;
+  const autoLabel = `Auto · ${pricing.currency}`;
 
   return (
     <section
       id="planes"
       data-active-currency={pricing.currency}
+      data-detection-source={pricing.source}
       data-rate-source={pricing.rateSource}
       className="scroll-mt-[108px] sm:scroll-mt-20 bg-white py-20 md:py-24"
     >
