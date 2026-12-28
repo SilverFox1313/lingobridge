@@ -13,10 +13,12 @@ import { TrialFloatingButton } from '@/components/TrialFloatingButton';
 import { TrialBookingModal } from '@/components/TrialBookingModal';
 import { Footer } from '@/components/Footer';
 import { SHOW_TEACHER_SECTION } from '@/lib/features';
+import { useLocalPricing } from '@/hooks/useLocalPricing';
 
 export function LandingPageClient() {
   const [selectedPlan, setSelectedPlan] = useState<string>('');
   const [trialModalOpen, setTrialModalOpen] = useState(false);
+  const { pricing, overrideCurrency, setCurrencyOverride } = useLocalPricing();
 
   function openTrialFlow() {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -42,10 +44,16 @@ export function LandingPageClient() {
         <HeroSection onBookTrial={() => setTrialModalOpen(true)} />
         <HowItWorksSection />
         <TeachersSection />
-        <PlansSection onSelectPlan={handleSelectPlan} />
+        <PlansSection
+          onSelectPlan={handleSelectPlan}
+          pricing={pricing}
+          overrideCurrency={overrideCurrency}
+          onCurrencyChange={setCurrencyOverride}
+        />
         <StudentLeadForm
           selectedPlan={selectedPlan}
           onClearPlan={() => setSelectedPlan('')}
+          pricing={pricing}
         />
         {SHOW_TEACHER_SECTION && <TeacherLeadForm />}
       </main>
@@ -56,6 +64,7 @@ export function LandingPageClient() {
         onClose={() => setTrialModalOpen(false)}
         selectedPlan={selectedPlan}
         onClearPlan={() => setSelectedPlan('')}
+        pricing={pricing}
       />
       <MobileBottomNav />
     </div>

@@ -2,6 +2,12 @@ import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import type { Database } from '@/types/database';
 
+import {
+  isSupportedCurrencyCode,
+  isValidExchangeRate,
+  type PricingPayload,
+} from '@/lib/pricing';
+
 interface TrialNotificationPayload {
   fullName: string;
   email: string;
@@ -9,6 +15,7 @@ interface TrialNotificationPayload {
   englishLevel: string;
   goal: string;
   selectedPlan?: string;
+  pricing?: PricingPayload;
   preferredSchedule?: string;
   source?: string;
   submittedAt?: string;
@@ -450,6 +457,17 @@ function buildTelegramMessage(payload: TrialNotificationPayload): string {
     );
   }
 
+  if (payload.pricing) {
+    const p = payload.pricing;
+    const priceLabel =
+      p.currency === 'USD'
+        ? `${p.formattedUsd} USD / mes`
+        : `${p.formattedLocal} ${p.currency} / mes (≈ ${p.formattedUsd} USD · tasa ${p.rate})`;
+    lines.push(
+      `💰 <b>Precio mostrado:</b> ${escapeTelegramHtml(priceLabel)}`
+    );
+  }
+
   if (payload.preferredSchedule) {
     lines.push(
       `🕒 <b>Horario / preferencia:</b> ${escapeTelegramHtml(payload.preferredSchedule)}`
@@ -544,6 +562,47 @@ export async function POST(request: NextRequest) {
   const source = clampString(rawBody.source, 240);
   const submittedAt = clampString(rawBody.submittedAt, 40);
 
+  let pricing: PricingPayload | undefined;
+  if (rawBody.pricing && typeof rawBody.pricing === 'object') {
+    const rawPricing = rawBody.pricing as Record<string, unknown>;
+    const rawCurrency =
+      typeof rawPricing.currency === 'string'
+        ? rawPricing.currency.trim().toUpperCase()
+        : '';
+    const baseUsd = Number(rawPricing.baseUsd);
+    const localAmount = Number(rawPricing.localAmount);
+    const rate = Number(rawPricing.rate);
+    const formattedLocal = clampString(rawPricing.formattedLocal, 40);
+    const formattedUsd = clampString(rawPricing.formattedUsd, 40);
+    const symbol = clampString(rawPricing.symbol, 12);
+    const rawCountry = clampString(rawPricing.countryCode, 4).toUpperCase();
+    const countryCode = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : null;
+
+    if (
+      isSupportedCurrencyCode(rawCurrency) &&
+      Number.isFinite(baseUsd) &&
+      baseUsd > 0 &&
+      baseUsd < 10_000 &&
+      Number.isFinite(localAmount) &&
+      localAmount > 0 &&
+      localAmount < 100_000_000 &&
+      isValidExchangeRate(rate) &&
+      formattedLocal &&
+      formattedUsd
+    ) {
+      pricing = {
+        currency: rawCurrency,
+        symbol,
+        countryCode,
+        rate: Number(rate.toFixed(6)),
+        baseUsd: Math.round(baseUsd),
+        localAmount,
+        formattedLocal,
+        formattedUsd,
+      };
+    }
+  }
+
   const phoneDigits = phone.replace(/\D/g, '');
   if (
     fullName.length < 2 ||
@@ -621,6 +680,7 @@ export async function POST(request: NextRequest) {
     englishLevel,
     goal,
     selectedPlan: selectedPlan || undefined,
+    pricing,
     preferredSchedule: preferredSchedule || undefined,
     source: source || undefined,
     submittedAt: submittedAt || undefined,

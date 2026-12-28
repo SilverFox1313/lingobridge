@@ -27,6 +27,13 @@ import {
   normalizeAndFormatPhone,
 } from '@/lib/validation';
 import { ScrollReveal } from '@/components/ScrollReveal';
+import {
+  DEFAULT_PRICING,
+  getPlanQuoteByName,
+  toPricingPayload,
+  type PricingPayload,
+  type ResolvedLocalPricing,
+} from '@/lib/pricing';
 
 const ENGLISH_LEVELS = ['Básico', 'Intermedio', 'Avanzado'] as const;
 
@@ -58,6 +65,7 @@ const BARCODE_WIDTHS = [
 interface StudentLeadFormProps {
   selectedPlan: string;
   onClearPlan: () => void;
+  pricing?: ResolvedLocalPricing;
 }
 
 interface StudentLeadFormContentProps extends StudentLeadFormProps {
@@ -74,6 +82,8 @@ interface SubmittedData {
   englishLevel: string;
   goal: string;
   selectedPlan: string;
+  pricingSummary: string | null;
+  pricingPayload: PricingPayload | null;
   savedToDatabase: boolean;
 }
 
@@ -122,6 +132,7 @@ function MinimalBarcode({
 export function StudentLeadFormContent({
   selectedPlan,
   onClearPlan,
+  pricing = DEFAULT_PRICING,
   idPrefix = 'student',
   headingId,
   onClose,
@@ -305,8 +316,20 @@ export function StudentLeadFormContent({
       return;
     }
 
+    const activePlanQuote = getPlanQuoteByName(selectedPlan, pricing);
+    const pricingPayload = activePlanQuote
+      ? toPricingPayload(activePlanQuote)
+      : null;
+    const pricingSummary = activePlanQuote
+      ? activePlanQuote.isConverted
+        ? `${activePlanQuote.formattedLocal} ${activePlanQuote.currency}/mes (≈ ${activePlanQuote.formattedUsd} USD)`
+        : `${activePlanQuote.formattedUsd} USD/mes`
+      : null;
+
     const composedGoal = selectedPlan
-      ? `[Interés: ${selectedPlan}] ${trimmedGoal}`
+      ? pricingSummary
+        ? `[Interés: ${selectedPlan} · ${pricingSummary}] ${trimmedGoal}`
+        : `[Interés: ${selectedPlan}] ${trimmedGoal}`
       : trimmedGoal;
 
     const hasSupabaseUrl = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim());
@@ -342,6 +365,8 @@ export function StudentLeadFormContent({
           englishLevel,
           goal: trimmedGoal,
           selectedPlan,
+          pricingSummary,
+          pricingPayload,
           savedToDatabase: false,
         });
         return;
@@ -412,6 +437,8 @@ export function StudentLeadFormContent({
         englishLevel,
         goal: trimmedGoal,
         selectedPlan,
+        pricingSummary,
+        pricingPayload,
         savedToDatabase: true,
       });
 
@@ -439,6 +466,7 @@ export function StudentLeadFormContent({
             englishLevel,
             goal: trimmedGoal,
             selectedPlan: selectedPlan || undefined,
+            pricing: pricingPayload || undefined,
             source,
             submittedAt: new Date().toISOString(),
           }),
@@ -534,6 +562,7 @@ export function StudentLeadFormContent({
         englishLevel: submitted.englishLevel,
         goal: submitted.goal,
         selectedPlan: submitted.selectedPlan || undefined,
+        pricingSummary: submitted.pricingSummary || undefined,
       })
     : '';
 
@@ -818,6 +847,12 @@ export function StudentLeadFormContent({
                   <p>
                     <span className="font-semibold text-[#111111]">Plan:</span>{' '}
                     {submitted.selectedPlan}
+                    {submitted.pricingSummary && (
+                      <span className="text-[#5B616E]">
+                        {' '}
+                        · {submitted.pricingSummary}
+                      </span>
+                    )}
                   </p>
                 )}
               </div>
@@ -880,24 +915,37 @@ export function StudentLeadFormContent({
                 </p>
               </div>
 
-              {selectedPlan && (
-                <div className="flex items-center justify-between gap-3 rounded-full bg-[#FDEFE4] px-3.5 py-1.5 text-xs">
-                  <p className="truncate text-[#3F444E]">
-                    Plan seleccionado:{' '}
-                    <span className="font-bold text-[#111111]">
-                      {selectedPlan}
-                    </span>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={onClearPlan}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-[#F45B35] transition-colors hover:bg-white/70"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    Quitar
-                  </button>
-                </div>
-              )}
+              {selectedPlan && (() => {
+                const quote = getPlanQuoteByName(selectedPlan, pricing);
+                return (
+                  <div className="flex items-start justify-between gap-3 rounded-2xl bg-[#FDEFE4] px-3.5 py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="truncate text-[#3F444E]">
+                        Plan seleccionado:{' '}
+                        <span className="font-bold text-[#111111]">
+                          {selectedPlan}
+                        </span>
+                      </p>
+                      {quote && (
+                        <p className="mt-0.5 text-[11px] font-medium text-[#5B616E] tabular-nums">
+                          {quote.formattedLocal} {quote.suffix}
+                          {quote.isConverted && quote.usdReference
+                            ? ` (${quote.usdReference} · referencial)`
+                            : ''}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onClearPlan}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-[#F45B35] transition-colors hover:bg-white/70"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      Quitar
+                    </button>
+                  </div>
+                );
+              })()}
 
               {errorMessage && (
                 <div
@@ -1306,6 +1354,7 @@ export function StudentLeadFormContent({
 export function StudentLeadForm({
   selectedPlan,
   onClearPlan,
+  pricing,
 }: StudentLeadFormProps) {
   return (
     <section
@@ -1360,6 +1409,7 @@ export function StudentLeadForm({
             <StudentLeadFormContent
               selectedPlan={selectedPlan}
               onClearPlan={onClearPlan}
+              pricing={pricing}
               idPrefix="student"
             />
           </ScrollReveal>

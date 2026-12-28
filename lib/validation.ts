@@ -138,6 +138,7 @@ export function buildStudentWhatsAppUrl(params: {
   englishLevel: string;
   goal: string;
   selectedPlan?: string;
+  pricingSummary?: string;
 }): string {
   const lines = [
     'Hola, quiero información sobre las clases de inglés en LingoBridge.',
@@ -146,6 +147,7 @@ export function buildStudentWhatsAppUrl(params: {
     `WhatsApp: ${params.phone.trim()}`,
     `Nivel estimado: ${params.englishLevel}`,
     params.selectedPlan ? `Plan de interés: ${params.selectedPlan}` : '',
+    params.pricingSummary ? `Precio mostrado: ${params.pricingSummary}` : '',
     `Objetivo: ${params.goal.trim()}`,
   ].filter(Boolean);
 

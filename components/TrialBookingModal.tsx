@@ -2,12 +2,14 @@
 
 import { useEffect } from 'react';
 import { StudentLeadFormContent } from '@/components/StudentLeadForm';
+import type { ResolvedLocalPricing } from '@/lib/pricing';
 
 interface TrialBookingModalProps {
   open: boolean;
   onClose: () => void;
   selectedPlan: string;
   onClearPlan: () => void;
+  pricing?: ResolvedLocalPricing;
 }
 
 export function TrialBookingModal({
@@ -15,6 +17,7 @@ export function TrialBookingModal({
   onClose,
   selectedPlan,
   onClearPlan,
+  pricing,
 }: TrialBookingModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -54,6 +57,7 @@ export function TrialBookingModal({
         <StudentLeadFormContent
           selectedPlan={selectedPlan}
           onClearPlan={onClearPlan}
+          pricing={pricing}
           idPrefix="modal-student"
           headingId="trial-modal-title"
           onClose={onClose}

@@ -1,72 +1,43 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import { Check, ChevronDown, Globe } from 'lucide-react';
 import { ScrollReveal, type StaggerIndex } from '@/components/ScrollReveal';
-import { formatPlanPrice } from '@/lib/pricing';
-import { useLocalPricing } from '@/hooks/useLocalPricing';
+import {
+  CURRENCY_CONFIG,
+  CURRENCY_SELECTOR_OPTIONS,
+  DEFAULT_PRICING,
+  PLAN_CATALOG,
+  formatPlanPrice,
+  type CurrencyCode,
+  type ResolvedLocalPricing,
+} from '@/lib/pricing';
+import type { CurrencyOverrideOption } from '@/hooks/useLocalPricing';
 
-export interface PlanOption {
-  id: string;
-  name: string;
-  frequency: string;
-  price: number;
-  summary: string;
-  features: string[];
-  highlighted?: boolean;
-}
-
-export const PLANS: PlanOption[] = [
-  {
-    id: 'basico',
-    name: 'Plan Básico',
-    frequency: '2 clases por semana',
-    price: 44,
-    summary: 'Ideal para mantener constancia y ganar seguridad al hablar.',
-    features: [
-      '8 clases en vivo 1 a 1 al mes',
-      'Profesor fijo asignado a tu nivel',
-      'Notas y seguimiento de cada sesión',
-      'Sin permanencia mínima',
-    ],
-  },
-  {
-    id: 'intensivo',
-    name: 'Plan Intensivo',
-    frequency: '3 clases por semana',
-    price: 69,
-    summary: 'Equilibrio entre ritmo de práctica y avance visible mes a mes.',
-    features: [
-      '12 clases en vivo 1 a 1 al mes',
-      'Profesor fijo asignado a tu objetivo',
-      'Material enfocado en conversación real',
-      'Prioridad en reprogramación horaria',
-    ],
-    highlighted: true,
-  },
-  {
-    id: 'conversacional-pro',
-    name: 'Plan Conversacional Pro',
-    frequency: '4 clases por semana',
-    price: 94,
-    summary: 'Pensado para entrevistas, trabajo remoto o metas a corto plazo.',
-    features: [
-      '16 clases en vivo 1 a 1 al mes',
-      'Enfoque intensivo en fluidez y pronunciación',
-      'Simulacros laborales y presentaciones',
-      'Seguimiento mensual personalizado',
-    ],
-  },
-];
+export const PLANS = PLAN_CATALOG;
 
 interface PlansSectionProps {
   onSelectPlan: (planName: string) => void;
+  pricing?: ResolvedLocalPricing;
+  overrideCurrency?: CurrencyOverrideOption;
+  onCurrencyChange?: (next: CurrencyOverrideOption) => void;
 }
 
-export function PlansSection({ onSelectPlan }: PlansSectionProps) {
-  const localPricing = useLocalPricing();
+export function PlansSection({
+  onSelectPlan,
+  pricing = DEFAULT_PRICING,
+  overrideCurrency = 'AUTO',
+  onCurrencyChange,
+}: PlansSectionProps) {
+  const autoLabel =
+    pricing.currency === 'USD'
+      ? 'Auto (USD)'
+      : `Auto (${pricing.currency})`;
 
   return (
-    <section id="planes" className="scroll-mt-[108px] sm:scroll-mt-20 bg-white py-20 md:py-24">
+    <section
+      id="planes"
+      className="scroll-mt-[108px] sm:scroll-mt-20 bg-white py-20 md:py-24"
+    >
       <div className="mx-auto max-w-6xl px-6">
         <ScrollReveal>
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -82,20 +53,56 @@ export function PlansSection({ onSelectPlan }: PlansSectionProps) {
                 tus sesiones individuales sin cargos ocultos.
               </p>
             </div>
-            <p className="text-sm font-medium text-[#5B616E]">
-              Todos los planes incluyen clase de prueba inicial
-            </p>
+
+            <div className="flex flex-col items-start gap-2 md:items-end">
+              {onCurrencyChange && (
+                <div className="relative inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-[#F6F7F8] pl-3 pr-2.5 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-slate-300 focus-within:border-[#F45B35] focus-within:ring-2 focus-within:ring-[#F45B35]/20">
+                  <Globe
+                    className="h-3.5 w-3.5 shrink-0 text-[#5B616E]"
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="lb-currency-selector" className="sr-only">
+                    Moneda de visualización
+                  </label>
+                  <select
+                    id="lb-currency-selector"
+                    value={overrideCurrency}
+                    onChange={(event) => {
+                      const val = event.target.value;
+                      onCurrencyChange(
+                        val === 'AUTO' ? 'AUTO' : (val as CurrencyCode)
+                      );
+                    }}
+                    className="cursor-pointer appearance-none bg-transparent pr-4 text-xs font-semibold text-[#111111] focus:outline-none"
+                  >
+                    <option value="AUTO">{autoLabel}</option>
+                    {CURRENCY_SELECTOR_OPTIONS.map((code) => (
+                      <option key={code} value={code}>
+                        {CURRENCY_CONFIG[code].label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-[#5B616E]"
+                    aria-hidden="true"
+                  />
+                </div>
+              )}
+              <p className="text-sm font-medium text-[#5B616E]">
+                Todos los planes incluyen clase de prueba inicial
+              </p>
+            </div>
           </div>
         </ScrollReveal>
 
         <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {PLANS.map((plan, index) => {
-            const formatted = formatPlanPrice(plan.price, localPricing);
+          {PLAN_CATALOG.map((plan, index) => {
+            const quote = formatPlanPrice(plan.baseUsd, pricing);
             const priceSizeClass =
-              formatted.displayAmount.length >= 8
-                ? 'text-[2rem] xl:text-4xl'
-                : formatted.displayAmount.length >= 6
-                  ? 'text-4xl'
+              quote.formattedLocal.length >= 9
+                ? 'text-[1.85rem] xl:text-[2.1rem]'
+                : quote.formattedLocal.length >= 7
+                  ? 'text-[2.15rem] xl:text-4xl'
                   : 'text-5xl';
 
             return (
@@ -111,80 +118,94 @@ export function PlansSection({ onSelectPlan }: PlansSectionProps) {
                       : 'bg-[#F6F7F8]'
                   }`}
                 >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display text-xl font-bold text-[#111111]">
-                      {plan.name}
-                    </h3>
-                    {plan.highlighted && (
-                      <span className="inline-flex items-center rounded-full bg-[#C8F34A] px-3 py-1 text-[11px] font-bold text-[#111111] whitespace-nowrap shrink-0">
-                        Más elegido
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="mt-1 text-sm text-[#5B616E]">{plan.frequency}</p>
-
-                  <div className="mt-6">
-                    <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                      <span
-                        className={`font-display ${priceSizeClass} font-bold tracking-tight text-[#111111] tabular-nums whitespace-nowrap`}
-                      >
-                        {formatted.displayAmount}
-                      </span>
-                      <span className="text-sm font-medium text-[#5B616E] whitespace-nowrap">
-                        {formatted.suffix}
-                      </span>
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-xl font-bold text-[#111111]">
+                        {plan.name}
+                      </h3>
+                      {plan.highlighted && (
+                        <span className="inline-flex items-center rounded-full bg-[#C8F34A] px-3 py-1 text-[11px] font-bold text-[#111111] whitespace-nowrap shrink-0">
+                          Más elegido
+                        </span>
+                      )}
                     </div>
-                    {formatted.isConverted && formatted.usdReference && (
-                      <p className="mt-1 text-xs font-medium text-[#5B616E] tabular-nums">
-                        {formatted.usdReference}
-                      </p>
-                    )}
+
+                    <p className="mt-1 text-sm text-[#5B616E]">
+                      {plan.frequency}
+                    </p>
+
+                    <div className="mt-6">
+                      <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                        <span
+                          className={`font-display ${priceSizeClass} font-bold tracking-tight text-[#111111] tabular-nums whitespace-nowrap`}
+                        >
+                          {quote.formattedLocal}
+                        </span>
+                        <span className="text-sm font-medium text-[#5B616E] whitespace-nowrap">
+                          {quote.suffix}
+                        </span>
+                      </div>
+                      {quote.isConverted && quote.usdReference && (
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-xs font-semibold text-[#3F444E] tabular-nums">
+                            {quote.usdReference}
+                          </p>
+                          {quote.disclaimer && (
+                            <p className="text-[11px] leading-snug text-[#5B616E]">
+                              {quote.disclaimer}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="mt-4 text-sm leading-relaxed text-[#5B616E]">
+                      {plan.summary}
+                    </p>
+
+                    <ul
+                      className={`mt-6 space-y-3 border-t pt-6 ${
+                        plan.highlighted
+                          ? 'border-[#F45B35]/15'
+                          : 'border-black/5'
+                      }`}
+                    >
+                      {plan.features.map((feature) => (
+                        <li
+                          key={feature}
+                          className="flex items-start gap-2.5 text-sm text-[#111111]"
+                        >
+                          <span
+                            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                              plan.highlighted
+                                ? 'bg-[#F45B35] text-white'
+                                : 'bg-white text-[#252263]'
+                            }`}
+                          >
+                            <Check
+                              className="h-3 w-3 stroke-[2.5]"
+                              aria-hidden="true"
+                            />
+                          </span>
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
 
-                <p className="mt-4 text-sm leading-relaxed text-[#5B616E]">
-                  {plan.summary}
-                </p>
-
-                <ul
-                  className={`mt-6 space-y-3 border-t pt-6 ${
-                    plan.highlighted ? 'border-[#F45B35]/15' : 'border-black/5'
-                  }`}
-                >
-                  {plan.features.map((feature) => (
-                    <li
-                      key={feature}
-                      className="flex items-start gap-2.5 text-sm text-[#111111]"
-                    >
-                      <span
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                          plan.highlighted
-                            ? 'bg-[#F45B35] text-white'
-                            : 'bg-white text-[#252263]'
-                        }`}
-                      >
-                        <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
-                      </span>
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onSelectPlan(plan.name)}
-                className={`mt-8 inline-flex h-12 w-full items-center justify-center rounded-full px-6 text-sm font-semibold transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:transition-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 ${
-                  plan.highlighted
-                    ? 'bg-[#F45B35] text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] hover:bg-[#DF4924] hover:shadow-[0_18px_32px_-10px_rgba(244,91,53,0.6)]'
-                    : 'bg-[#111111] text-white hover:bg-[#F45B35] hover:shadow-[0_14px_28px_-10px_rgba(244,91,53,0.45)]'
-                }`}
-              >
-                Elegir {plan.name.replace('Plan ', '')}
-              </button>
-              </article>
-            </ScrollReveal>
+                  <button
+                    type="button"
+                    onClick={() => onSelectPlan(plan.name)}
+                    className={`mt-8 inline-flex h-12 w-full items-center justify-center rounded-full px-6 text-sm font-semibold transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:transition-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-2 ${
+                      plan.highlighted
+                        ? 'bg-[#F45B35] text-white shadow-[0_14px_28px_-10px_rgba(244,91,53,0.5)] hover:bg-[#DF4924] hover:shadow-[0_18px_32px_-10px_rgba(244,91,53,0.6)]'
+                        : 'bg-[#111111] text-white hover:bg-[#F45B35] hover:shadow-[0_14px_28px_-10px_rgba(244,91,53,0.45)]'
+                    }`}
+                  >
+                    Elegir {plan.name.replace('Plan ', '')}
+                  </button>
+                </article>
+              </ScrollReveal>
             );
           })}
         </div>
