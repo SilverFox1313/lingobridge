@@ -156,7 +156,7 @@ export function TeachersSection() {
   return (
     <section
       id="profesores"
-      className="scroll-mt-20 bg-[#FDEFE4]/60 py-20 md:bg-[#F6F7F8] md:py-24"
+      className="scroll-mt-[108px] sm:scroll-mt-20 bg-[#FDEFE4]/60 py-20 md:bg-[#F6F7F8] md:py-24"
     >
       <div className="mx-auto max-w-6xl px-6">
         <ScrollReveal>

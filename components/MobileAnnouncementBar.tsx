@@ -1,0 +1,119 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { ArrowRight, Plane } from 'lucide-react';
+
+const DEADLINE_STORAGE_KEY = 'lb_promo_deadline_v1';
+const WINDOW_DURATION_MS = 6 * 60 * 60 * 1000; // 6-hour rolling window
+
+function readOrCreateDeadline(): number {
+  const now = Date.now();
+  try {
+    const raw = window.localStorage.getItem(DEADLINE_STORAGE_KEY);
+    const parsed = raw ? Number(raw) : NaN;
+    if (
+      Number.isFinite(parsed) &&
+      parsed > now + 1000 &&
+      parsed <= now + WINDOW_DURATION_MS + 60_000
+    ) {
+      return parsed;
+    }
+    const nextDeadline = now + WINDOW_DURATION_MS;
+    window.localStorage.setItem(DEADLINE_STORAGE_KEY, String(nextDeadline));
+    return nextDeadline;
+  } catch {
+    return now + WINDOW_DURATION_MS;
+  }
+}
+
+function resetDeadline(): number {
+  const nextDeadline = Date.now() + WINDOW_DURATION_MS;
+  try {
+    window.localStorage.setItem(DEADLINE_STORAGE_KEY, String(nextDeadline));
+  } catch {
+    // Ignore storage quota or privacy-mode errors.
+  }
+  return nextDeadline;
+}
+
+function formatCountdown(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms)) {
+    return '--:--:--';
+  }
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds]
+    .map((unit) => String(unit).padStart(2, '0'))
+    .join(':');
+}
+
+interface MobileAnnouncementBarProps {
+  onBookTrial: () => void;
+}
+
+export function MobileAnnouncementBar({
+  onBookTrial,
+}: MobileAnnouncementBarProps) {
+  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    let deadline = readOrCreateDeadline();
+
+    const updateTick = () => {
+      const diff = deadline - Date.now();
+      if (diff <= 0) {
+        deadline = resetDeadline();
+        setRemainingMs(deadline - Date.now());
+        return;
+      }
+      setRemainingMs(diff);
+    };
+
+    const rafId = window.requestAnimationFrame(updateTick);
+    const intervalId = window.setInterval(updateTick, 1000);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  return (
+    <div
+      role="region"
+      aria-label="Promoción por tiempo limitado"
+      className="flex h-9 w-full items-center justify-between gap-3 overflow-hidden border-b border-black/5 bg-transparent px-3 text-[11px] tracking-tight text-[#3F444E] sm:hidden"
+    >
+      {/* Left/center subtle editorial urgency copy + bare tabular countdown */}
+      <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+        <Plane
+          className="h-3 w-3 shrink-0 rotate-45 text-[#F45B35]/80"
+          strokeWidth={1.9}
+          aria-hidden="true"
+        />
+        <span className="truncate whitespace-nowrap">
+          Desde <span className="font-semibold text-[#111111]">$44</span> ·
+          Cierra en{' '}
+          <span
+            aria-live="off"
+            className="font-mono font-semibold text-[#111111] tabular-nums"
+          >
+            {formatCountdown(remainingMs)}
+          </span>
+        </span>
+      </div>
+
+      {/* Right clean text link */}
+      <button
+        type="button"
+        onClick={onBookTrial}
+        className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold tracking-tight text-[#F45B35] transition-colors hover:text-[#DF4924] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F45B35] focus-visible:ring-offset-1 rounded-sm"
+      >
+        <span>Reservar</span>
+        <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

@@ -158,7 +158,7 @@ export function HeroSection({ onBookTrial }: HeroSectionProps) {
   return (
     <section
       id="hero"
-      className="hero-peach-glow pt-20 pb-6 md:pt-28 md:pb-10 overflow-x-clip"
+      className="hero-peach-glow pt-[116px] pb-6 sm:pt-20 md:pt-28 md:pb-10 overflow-x-clip"
     >
       <div className="mx-auto max-w-6xl px-6">
         {/* Hero Stage: z-10 spacious center content + z-0 subtle ambient decorations */}

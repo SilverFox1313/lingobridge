@@ -66,7 +66,7 @@ export function PlansSection({ onSelectPlan }: PlansSectionProps) {
   const localPricing = useLocalPricing();
 
   return (
-    <section id="planes" className="scroll-mt-20 bg-white py-20 md:py-24">
+    <section id="planes" className="scroll-mt-[108px] sm:scroll-mt-20 bg-white py-20 md:py-24">
       <div className="mx-auto max-w-6xl px-6">
         <ScrollReveal>
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
