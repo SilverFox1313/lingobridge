@@ -50,7 +50,7 @@ export function PlansSection({
 
           <div className="flex flex-col items-start gap-2 md:items-end">
             {onCurrencyChange && (
-              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-[#F6F7F8] pl-3 pr-2 py-1">
+              <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 bg-[#F6F7F8] pl-3 pr-2 py-1">
                 <Globe
                   className="h-3.5 w-3.5 shrink-0 text-[#5B616E]"
                   aria-hidden="true"
@@ -69,7 +69,7 @@ export function PlansSection({
                       value === 'AUTO' ? 'AUTO' : (value as CurrencyCode)
                     );
                   }}
-                  className="min-h-[36px] cursor-pointer bg-transparent pr-1 text-[16px] sm:text-xs font-semibold text-[#111111] focus:outline-none"
+                  className="min-h-[36px] max-w-full cursor-pointer bg-transparent pr-1 text-[16px] sm:text-xs font-semibold text-[#111111] focus:outline-none"
                 >
                   <option value="AUTO">Auto ({pricing.currency})</option>
                   {SELECTOR_CURRENCIES.map((code) => (
@@ -90,9 +90,11 @@ export function PlansSection({
           {PLAN_CATALOG.map((plan, index) => {
             const quote = formatPlanPrice(plan.baseUsd, pricing);
             const priceSizeClass =
-              quote.formattedLocal.length >= 7
-                ? 'text-[2.15rem] xl:text-4xl'
-                : 'text-5xl';
+              quote.formattedLocal.length >= 9
+                ? 'text-[1.85rem] xl:text-[2.1rem]'
+                : quote.formattedLocal.length >= 7
+                  ? 'text-[2.15rem] xl:text-4xl'
+                  : 'text-5xl';
 
             return (
               <ScrollReveal

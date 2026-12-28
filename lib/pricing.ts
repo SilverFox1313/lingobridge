@@ -1,4 +1,18 @@
-export type CurrencyCode = 'USD' | 'DOP' | 'GBP' | 'EUR';
+export type CurrencyCode =
+  | 'USD'
+  | 'DOP'
+  | 'GBP'
+  | 'EUR'
+  | 'CAD'
+  | 'MXN'
+  | 'COP'
+  | 'ARS'
+  | 'CLP'
+  | 'PEN'
+  | 'BRL'
+  | 'CHF'
+  | 'AUD'
+  | 'JPY';
 export type CurrencyChoice = 'AUTO' | CurrencyCode;
 
 export interface CurrencyMeta {
@@ -43,6 +57,86 @@ export const SUPPORTED_CURRENCIES: Record<CurrencyCode, CurrencyMeta> = {
     roundStep: 1,
     fallbackRate: 0.92,
   },
+  CAD: {
+    code: 'CAD',
+    symbol: 'CA$',
+    locale: 'en-CA',
+    label: 'CAD · Dólar canadiense (CA$)',
+    roundStep: 1,
+    fallbackRate: 1.4,
+  },
+  MXN: {
+    code: 'MXN',
+    symbol: '$',
+    locale: 'es-MX',
+    label: 'MXN · Peso mexicano ($)',
+    roundStep: 10,
+    fallbackRate: 20.2,
+  },
+  COP: {
+    code: 'COP',
+    symbol: '$',
+    locale: 'es-CO',
+    label: 'COP · Peso colombiano ($)',
+    roundStep: 1000,
+    fallbackRate: 4200,
+  },
+  ARS: {
+    code: 'ARS',
+    symbol: '$',
+    locale: 'es-AR',
+    label: 'ARS · Peso argentino ($)',
+    roundStep: 100,
+    fallbackRate: 1050,
+  },
+  CLP: {
+    code: 'CLP',
+    symbol: '$',
+    locale: 'es-CL',
+    label: 'CLP · Peso chileno ($)',
+    roundStep: 100,
+    fallbackRate: 980,
+  },
+  PEN: {
+    code: 'PEN',
+    symbol: 'S/',
+    locale: 'es-PE',
+    label: 'PEN · Sol peruano (S/)',
+    roundStep: 1,
+    fallbackRate: 3.75,
+  },
+  BRL: {
+    code: 'BRL',
+    symbol: 'R$',
+    locale: 'pt-BR',
+    label: 'BRL · Real brasileño (R$)',
+    roundStep: 1,
+    fallbackRate: 5.8,
+  },
+  CHF: {
+    code: 'CHF',
+    symbol: 'CHF',
+    locale: 'de-CH',
+    label: 'CHF · Franco suizo (CHF)',
+    roundStep: 1,
+    fallbackRate: 0.88,
+  },
+  AUD: {
+    code: 'AUD',
+    symbol: 'A$',
+    locale: 'en-AU',
+    label: 'AUD · Dólar australiano (A$)',
+    roundStep: 1,
+    fallbackRate: 1.55,
+  },
+  JPY: {
+    code: 'JPY',
+    symbol: '¥',
+    locale: 'ja-JP',
+    label: 'JPY · Yen japonés (¥)',
+    roundStep: 100,
+    fallbackRate: 155,
+  },
 };
 
 export const SELECTOR_CURRENCIES: readonly CurrencyCode[] = [
@@ -50,6 +144,16 @@ export const SELECTOR_CURRENCIES: readonly CurrencyCode[] = [
   'DOP',
   'GBP',
   'EUR',
+  'CAD',
+  'MXN',
+  'COP',
+  'ARS',
+  'CLP',
+  'PEN',
+  'BRL',
+  'CHF',
+  'AUD',
+  'JPY',
 ] as const;
 
 export interface PlanOption {
@@ -180,6 +284,24 @@ const COUNTRY_TO_CURRENCY: Record<string, CurrencyCode> = {
   FI: 'EUR',
   GR: 'EUR',
   LU: 'EUR',
+  SK: 'EUR',
+  SI: 'EUR',
+  EE: 'EUR',
+  LV: 'EUR',
+  LT: 'EUR',
+  CY: 'EUR',
+  MT: 'EUR',
+  HR: 'EUR',
+  CA: 'CAD',
+  MX: 'MXN',
+  CO: 'COP',
+  AR: 'ARS',
+  CL: 'CLP',
+  PE: 'PEN',
+  BR: 'BRL',
+  CH: 'CHF',
+  AU: 'AUD',
+  JP: 'JPY',
 };
 
 const TIMEZONE_TO_COUNTRY: Record<string, string> = {
@@ -199,6 +321,41 @@ const TIMEZONE_TO_COUNTRY: Record<string, string> = {
   'Europe/Helsinki': 'FI',
   'Europe/Athens': 'GR',
   'Europe/Luxembourg': 'LU',
+  'America/Toronto': 'CA',
+  'America/Vancouver': 'CA',
+  'America/Montreal': 'CA',
+  'America/Edmonton': 'CA',
+  'America/Winnipeg': 'CA',
+  'America/Halifax': 'CA',
+  'America/Mexico_City': 'MX',
+  'America/Cancun': 'MX',
+  'America/Monterrey': 'MX',
+  'America/Tijuana': 'MX',
+  'America/Merida': 'MX',
+  'America/Chihuahua': 'MX',
+  'America/Hermosillo': 'MX',
+  'America/Mazatlan': 'MX',
+  'America/Ciudad_Juarez': 'MX',
+  'America/Bogota': 'CO',
+  'America/Buenos_Aires': 'AR',
+  'America/Santiago': 'CL',
+  'America/Punta_Arenas': 'CL',
+  'Pacific/Easter': 'CL',
+  'America/Lima': 'PE',
+  'America/Sao_Paulo': 'BR',
+  'America/Rio_Branco': 'BR',
+  'America/Manaus': 'BR',
+  'America/Recife': 'BR',
+  'America/Fortaleza': 'BR',
+  'America/Bahia': 'BR',
+  'America/Belem': 'BR',
+  'Europe/Zurich': 'CH',
+  'Australia/Sydney': 'AU',
+  'Australia/Melbourne': 'AU',
+  'Australia/Brisbane': 'AU',
+  'Australia/Perth': 'AU',
+  'Australia/Adelaide': 'AU',
+  'Asia/Tokyo': 'JP',
 };
 
 export function isValidExchangeRate(rate: unknown): rate is number {
@@ -446,7 +603,14 @@ export async function fetchFxRates(): Promise<Partial<
 export function detectCountryFromTimeZone(): string | null {
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return tz && tz in TIMEZONE_TO_COUNTRY ? TIMEZONE_TO_COUNTRY[tz] : null;
+    if (!tz) return null;
+    if (tz in TIMEZONE_TO_COUNTRY) {
+      return TIMEZONE_TO_COUNTRY[tz];
+    }
+    if (tz.startsWith('America/Argentina/')) {
+      return 'AR';
+    }
+    return null;
   } catch {
     return null;
   }

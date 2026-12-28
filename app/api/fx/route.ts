@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  SELECTOR_CURRENCIES,
   SUPPORTED_CURRENCIES,
   isValidExchangeRate,
   type CurrencyCode,
@@ -16,27 +17,36 @@ let cachedFx: {
 
 export const dynamic = 'force-dynamic';
 
+function buildFallbackRates(): Record<CurrencyCode, number> {
+  const rates = {} as Record<CurrencyCode, number>;
+  for (const code of SELECTOR_CURRENCIES) {
+    rates[code] = SUPPORTED_CURRENCIES[code].fallbackRate;
+  }
+  return rates;
+}
+
 function extractSupportedRates(
   raw: Record<string, unknown>
 ): Record<CurrencyCode, number> | null {
-  const dop = raw.DOP;
-  const gbp = raw.GBP;
-  const eur = raw.EUR;
+  const rates = {} as Record<CurrencyCode, number>;
+  let liveCount = 0;
 
-  if (
-    !isValidExchangeRate(dop) ||
-    !isValidExchangeRate(gbp) ||
-    !isValidExchangeRate(eur)
-  ) {
-    return null;
+  for (const code of SELECTOR_CURRENCIES) {
+    if (code === 'USD') {
+      rates.USD = 1;
+      continue;
+    }
+    const candidate = raw[code];
+    if (isValidExchangeRate(candidate)) {
+      rates[code] = candidate;
+      liveCount += 1;
+    } else {
+      // Keep estimated fallback rate if an individual currency is absent
+      rates[code] = SUPPORTED_CURRENCIES[code].fallbackRate;
+    }
   }
 
-  return {
-    USD: 1,
-    DOP: dop,
-    GBP: gbp,
-    EUR: eur,
-  };
+  return liveCount > 0 ? rates : null;
 }
 
 export async function GET() {
@@ -89,15 +99,8 @@ export async function GET() {
     );
   }
 
-  const fallbackRates: Record<CurrencyCode, number> = {
-    USD: SUPPORTED_CURRENCIES.USD.fallbackRate,
-    DOP: SUPPORTED_CURRENCIES.DOP.fallbackRate,
-    GBP: SUPPORTED_CURRENCIES.GBP.fallbackRate,
-    EUR: SUPPORTED_CURRENCIES.EUR.fallbackRate,
-  };
-
   return NextResponse.json(
-    { rates: fallbackRates, source: 'fallback', cached: false },
+    { rates: buildFallbackRates(), source: 'fallback', cached: false },
     { status: 200, headers: { 'Cache-Control': 'no-store' } }
   );
 }
