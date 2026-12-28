@@ -212,13 +212,13 @@ export interface FormattedPrice {
   currency: CurrencyCode;
   /** Numeric rounded amount in the active currency. */
   amount: number;
-  /** Symbol + grouped integer (e.g. "$49", "RD$2,990", "€45"). */
+  /** Symbol + grouped integer (e.g. "$44", "RD$2,660", "€40"). */
   displayAmount: string;
   /** Suffix shown alongside the amount (e.g. "USD / mes", "DOP / mes"). */
   suffix: string;
   /** True when active currency differs from USD. */
   isConverted: boolean;
-  /** Subtle USD reference text when converted (e.g. "≈ $49 USD / mes"). */
+  /** Subtle USD reference text when converted (e.g. "≈ $44 USD / mes"). */
   usdReference: string | null;
 }
 

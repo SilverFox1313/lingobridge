@@ -20,7 +20,7 @@ export const PLANS: PlanOption[] = [
     id: 'basico',
     name: 'Plan Básico',
     frequency: '2 clases por semana',
-    price: 49,
+    price: 44,
     summary: 'Ideal para mantener constancia y ganar seguridad al hablar.',
     features: [
       '8 clases en vivo 1 a 1 al mes',
@@ -33,7 +33,7 @@ export const PLANS: PlanOption[] = [
     id: 'intensivo',
     name: 'Plan Intensivo',
     frequency: '3 clases por semana',
-    price: 75,
+    price: 69,
     summary: 'Equilibrio entre ritmo de práctica y avance visible mes a mes.',
     features: [
       '12 clases en vivo 1 a 1 al mes',
@@ -47,7 +47,7 @@ export const PLANS: PlanOption[] = [
     id: 'conversacional-pro',
     name: 'Plan Conversacional Pro',
     frequency: '4 clases por semana',
-    price: 99,
+    price: 94,
     summary: 'Pensado para entrevistas, trabajo remoto o metas a corto plazo.',
     features: [
       '16 clases en vivo 1 a 1 al mes',
