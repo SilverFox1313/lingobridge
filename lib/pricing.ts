@@ -700,19 +700,77 @@ function normalizeCountryCode(raw: unknown): string | null {
   return code;
 }
 
+export interface PricingDebugSnapshot {
+  geoEndpointStatus: string;
+  fxEndpointStatus: string;
+  timeZone: string;
+  language: string;
+  lastError: string | null;
+  updatedAt: string;
+}
+
+const lastDebugSnapshot: PricingDebugSnapshot = {
+  geoEndpointStatus: 'pending',
+  fxEndpointStatus: 'pending',
+  timeZone: '',
+  language: '',
+  lastError: null,
+  updatedAt: '',
+};
+
+function recordDebugSnapshot(patch: Partial<PricingDebugSnapshot>): void {
+  Object.assign(lastDebugSnapshot, patch, {
+    updatedAt: new Date().toISOString().slice(11, 19),
+  });
+}
+
+export function getLastPricingDebugSnapshot(): PricingDebugSnapshot {
+  let timeZone = lastDebugSnapshot.timeZone;
+  let language = lastDebugSnapshot.language;
+  try {
+    if (!timeZone) {
+      timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '(none)';
+    }
+  } catch {
+    timeZone = '(error)';
+  }
+  try {
+    if (!language && typeof navigator !== 'undefined') {
+      language = navigator.language || '(none)';
+    }
+  } catch {
+    language = '(error)';
+  }
+  return { ...lastDebugSnapshot, timeZone, language };
+}
+
+export function isGeoDebugQueryEnabled(): boolean {
+  try {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (
+        params.get('debugGeo') === '1' ||
+        params.get('debugPricing') === '1'
+      ) {
+        return true;
+      }
+      if (window.localStorage?.getItem(PRICING_DEBUG_KEY) === '1') {
+        return true;
+      }
+    }
+  } catch {
+    // Ignore restricted environment access.
+  }
+  return false;
+}
+
 export function isPricingDebugEnabled(): boolean {
   try {
     if (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production') {
       return true;
     }
-    if (typeof window !== 'undefined') {
-      if (window.localStorage?.getItem(PRICING_DEBUG_KEY) === '1') {
-        return true;
-      }
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('debugPricing') === '1') {
-        return true;
-      }
+    if (isGeoDebugQueryEnabled()) {
+      return true;
     }
   } catch {
     // Ignore restricted environment access.
@@ -1073,6 +1131,9 @@ async function detectCountryFromHeader(
       'application/json'
     );
     if (!response.ok) {
+      recordDebugSnapshot({
+        geoEndpointStatus: `HTTP ${response.status}`,
+      });
       logPricingDebug(debug, 'geo-attempt', {
         source: 'header',
         status: response.status,
@@ -1080,18 +1141,37 @@ async function detectCountryFromHeader(
       });
       return null;
     }
-    const data = (await response.json()) as { countryCode?: unknown } | null;
+    const data = (await response.json()) as {
+      countryCode?: unknown;
+      source?: unknown;
+      header?: unknown;
+    } | null;
     const countryCode = normalizeCountryCode(data?.countryCode);
+    const via =
+      typeof data?.header === 'string'
+        ? data.header
+        : typeof data?.source === 'string'
+          ? data.source
+          : 'none';
+    recordDebugSnapshot({
+      geoEndpointStatus: `HTTP ${response.status} · ${countryCode ?? 'null'} (${via})`,
+    });
     logPricingDebug(debug, 'geo-attempt', {
       source: 'header',
       status: response.status,
       countryCode,
+      via,
     });
     return countryCode;
   } catch (error) {
+    const errLabel = error instanceof Error ? error.name : 'Error';
+    recordDebugSnapshot({
+      geoEndpointStatus: `ERR ${errLabel}`,
+      lastError: `/api/geo: ${errLabel}`,
+    });
     logPricingDebug(debug, 'geo-attempt', {
       source: 'header',
-      error: error instanceof Error ? error.name : 'Error',
+      error: errLabel,
     });
     return null;
   }
@@ -1366,6 +1446,9 @@ async function fetchLiveRatesFromServerApi(
       'application/json'
     );
     if (!response.ok) {
+      recordDebugSnapshot({
+        fxEndpointStatus: `HTTP ${response.status}`,
+      });
       logPricingDebug(debug, 'fx-attempt', {
         source: '/api/fx',
         status: response.status,
@@ -1380,6 +1463,9 @@ async function fetchLiveRatesFromServerApi(
     } | null;
 
     if (!data || !data.rates || typeof data.rates !== 'object') {
+      recordDebugSnapshot({
+        fxEndpointStatus: `HTTP ${response.status} · invalid`,
+      });
       logPricingDebug(debug, 'fx-attempt', {
         source: '/api/fx',
         status: response.status,
@@ -1389,24 +1475,30 @@ async function fetchLiveRatesFromServerApi(
     }
 
     const sanitized = sanitizeRatesMap(data.rates, false);
+    const upstream = typeof data.source === 'string' ? data.source : 'server';
+    recordDebugSnapshot({
+      fxEndpointStatus: `HTTP ${response.status} · ${upstream}${data.stale ? ' (stale)' : ''}`,
+    });
     logPricingDebug(debug, 'fx-attempt', {
       source: '/api/fx',
       status: response.status,
-      upstream: typeof data.source === 'string' ? data.source : 'server',
+      upstream,
       stale: Boolean(data.stale),
       currenciesLoaded: sanitized ? Object.keys(sanitized).length : 0,
     });
     if (!sanitized) return null;
 
-    writeCachedRates(
-      sanitized,
-      typeof data.source === 'string' ? `/api/fx:${data.source}` : '/api/fx'
-    );
+    writeCachedRates(sanitized, `/api/fx:${upstream}`);
     return sanitized;
   } catch (error) {
+    const errLabel = error instanceof Error ? error.name : 'Error';
+    recordDebugSnapshot({
+      fxEndpointStatus: `ERR ${errLabel}`,
+      lastError: `/api/fx: ${errLabel}`,
+    });
     logPricingDebug(debug, 'fx-attempt', {
       source: '/api/fx',
-      error: error instanceof Error ? error.name : 'Error',
+      error: errLabel,
     });
     return null;
   }
